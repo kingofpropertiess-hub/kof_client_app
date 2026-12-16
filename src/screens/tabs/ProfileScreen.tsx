@@ -2,12 +2,13 @@ import React, { useEffect, useState } from "react";
 import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "react-native-vector-icons/Ionicons";
-import { useTheme } from "../../theme/ThemeProvider";
+import { topInset, useTheme } from "../../theme/ThemeProvider";
 import { useAuth } from "../../auth/AuthProvider";
 import { useAuthGate } from "../../auth/useAuthGate";
 import { useProfilePhoto } from "../../auth/useProfilePhoto";
 import { BookingApi, InquiryApi } from "../../lib/api";
 import { Button } from "../../components/ui/Button";
+import { GoogleAuthButton } from "../../components/ui/GoogleAuthButton";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { initialsOf } from "../../utils/format";
 
@@ -63,7 +64,7 @@ export function ProfileScreen() {
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+    <View style={[styles.root, { backgroundColor: colors.background, paddingTop: topInset(insets.top, 8) }]}>
       <ScreenHeader title="Profile & Account" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30 + insets.bottom, gap: 12 }} showsVerticalScrollIndicator={false}>
         {/* User card */}
@@ -125,6 +126,9 @@ export function ProfileScreen() {
               label="Create account"
               variant="outline"
               onPress={() => nav.navigate("Register", { fromGuest: true })}
+              style={{ height: 48, borderRadius: 999 }}
+            />
+            <GoogleAuthButton
               style={{ height: 48, borderRadius: 999 }}
             />
           </View>

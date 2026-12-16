@@ -3,7 +3,7 @@ import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View }
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
-import { useTheme } from "../../theme/ThemeProvider";
+import { topInset, useTheme } from "../../theme/ThemeProvider";
 import { useAuth } from "../../auth/AuthProvider";
 import { BookingApi } from "../../lib/api";
 import type { Booking } from "../../lib/types";
@@ -78,7 +78,7 @@ export function BookingsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={{ paddingTop: insets.top + 4 }}>
+      <View style={{ paddingTop: topInset(insets.top, 8) }}>
         <ScreenHeader title="My Bookings" subtitle={`${bookings.length} total reservations`} />
       </View>
       <FlatList

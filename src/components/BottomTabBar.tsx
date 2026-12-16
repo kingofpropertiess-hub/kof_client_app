@@ -3,15 +3,11 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-import { useTheme } from "../theme/ThemeProvider";
+import { fonts, useTheme } from "../theme/ThemeProvider";
 
 /**
- * Footer tab bar that mirrors the web app's MobileBottomNav:
- * Home · Style · To-Let (raised action) · Bookings · AI · Profile
- *
- * `Explore` and `Stays` still live in the tab navigator so the
- * existing in-app links keep working, but they are intentionally not rendered
- * here — the footer only shows the primary destinations.
+ * Premium footer navigation dock:
+ * Home · Style · To-Let (raised primary FAB) · Bookings · AI · Profile
  */
 
 type IconName = string;
@@ -25,21 +21,24 @@ interface Item {
 
 const ITEMS: Item[] = [
   { route: "Home", label: "Home", icon: "home-outline", activeIcon: "home" },
-  { route: "Style", label: "Style", icon: "sparkles-outline", activeIcon: "sparkles" },
+  { route: "Style", label: "Style", icon: "color-palette-outline", activeIcon: "color-palette" },
   { route: "Bookings", label: "Bookings", icon: "calendar-outline", activeIcon: "calendar" },
   { route: "Profile", label: "Profile", icon: "person-outline", activeIcon: "person" },
 ];
 
-/** Routes that are shown inside the "Home" flow even though they are not the Home tab. */
+/** Routes that belong to the Home discovery flow. */
 const HOME_FLOW = ["Home", "Explore", "Stays"];
 
 export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
   const currentRoute = state.routes[state.index]?.name ?? "Home";
   const isActive = (route: string) =>
     route === "Home" ? HOME_FLOW.includes(currentRoute) : currentRoute === route;
+
+  const activePillBg = isDark ? "rgba(251,91,126,0.18)" : "rgba(225,29,72,0.10)";
+  const aiPillBg = isDark ? "rgba(251,91,126,0.14)" : "rgba(225,29,72,0.08)";
 
   const navigateTo = (route: string) => {
     const target = state.routes.find(r => r.name === route);
@@ -53,8 +52,6 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   };
 
   const openAiChat = () => {
-    // AI lives in the parent stack (slide-up screen), just like the web app's
-    // chatbot overlay — so the footer item behaves as an action, not a tab.
     (navigation.getParent() as any)?.navigate("AiChat");
   };
 
@@ -65,21 +62,27 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
       <Pressable
         key={item.route}
         onPress={() => navigateTo(item.route)}
-        style={styles.item}
+        style={({ pressed }) => [styles.item, pressed && { opacity: 0.75 }]}
         accessibilityRole="tab"
         accessibilityState={{ selected: active }}
         accessibilityLabel={item.label}
         hitSlop={6}
       >
-        <View style={styles.iconWrap}>
-          <Ionicons name={active ? item.activeIcon : item.icon} size={21} color={tint} />
+        <View style={[styles.iconPill, active && { backgroundColor: activePillBg }]}>
+          <Ionicons name={active ? item.activeIcon : item.icon} size={20} color={tint} />
         </View>
-        <Text style={[styles.label, { color: tint }, active && styles.labelActive]}>
+        <Text
+          style={[styles.label, { color: tint }, active && styles.labelActive]}
+          numberOfLines={1}
+          allowFontScaling={false}
+        >
           {item.label}
         </Text>
       </Pressable>
     );
   };
+
+  const toLetActive = isActive("ToLet");
 
   return (
     <View
@@ -88,7 +91,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
         {
           backgroundColor: colors.tabBar,
           borderTopColor: colors.border,
-          paddingBottom: Math.max(insets.bottom, 6),
+          paddingBottom: Math.max(insets.bottom, 10),
         },
       ]}
     >
@@ -96,12 +99,12 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
         {renderItem(ITEMS[0])}
         {renderItem(ITEMS[1])}
 
-        {/* To-Let — raised red circle in the centre, like the web footer */}
+        {/* Center raised To-Let action */}
         <Pressable
           onPress={() => navigateTo("ToLet")}
-          style={styles.item}
+          style={({ pressed }) => [styles.item, pressed && { opacity: 0.9 }]}
           accessibilityRole="tab"
-          accessibilityState={{ selected: isActive("ToLet") }}
+          accessibilityState={{ selected: toLetActive }}
           accessibilityLabel="To-Let"
           hitSlop={6}
         >
@@ -115,26 +118,37 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
               },
             ]}
           >
-            <Ionicons name="search" size={20} color={colors.onPrimary} />
+            <Ionicons name={toLetActive ? "key" : "search"} size={21} color={colors.onPrimary} />
           </View>
-          <Text style={[styles.label, styles.labelActive, { color: colors.primary }]}>To-Let</Text>
+          <Text
+            style={[styles.label, styles.labelActive, { color: colors.primary }]}
+            numberOfLines={1}
+            allowFontScaling={false}
+          >
+            To-Let
+          </Text>
         </Pressable>
 
-        {/* My Bookings — every reservation across categories */}
         {renderItem(ITEMS[2])}
 
-        {/* AI — opens the assistant screen */}
+        {/* AI Assistant quick launch */}
         <Pressable
           onPress={openAiChat}
-          style={styles.item}
+          style={({ pressed }) => [styles.item, pressed && { opacity: 0.75 }]}
           accessibilityRole="button"
           accessibilityLabel="AI Assistant"
           hitSlop={6}
         >
-          <View style={styles.iconWrap}>
-            <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.primary} />
+          <View style={[styles.iconPill, { backgroundColor: aiPillBg }]}>
+            <Ionicons name="sparkles" size={18} color={colors.primary} />
           </View>
-          <Text style={[styles.label, { color: colors.text }]}>AI</Text>
+          <Text
+            style={[styles.label, { color: colors.text }]}
+            numberOfLines={1}
+            allowFontScaling={false}
+          >
+            AI
+          </Text>
         </Pressable>
 
         {renderItem(ITEMS[3])}
@@ -145,19 +159,22 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
 
 const styles = StyleSheet.create({
   bar: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 8,
     shadowColor: "#0F172A",
     shadowOpacity: 0.1,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 14,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: -5 },
+    elevation: 16,
   },
   row: {
     flexDirection: "row",
-    height: 50,
-    paddingHorizontal: 4,
+    height: 56,
+    paddingHorizontal: 6,
     overflow: "visible",
+    alignItems: "center",
   },
   item: {
     flex: 1,
@@ -165,33 +182,37 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "visible",
   },
-  iconWrap: {
-    height: 22,
+  iconPill: {
+    width: 44,
+    height: 30,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 3,
   },
   label: {
-    fontSize: 9.5,
-    lineHeight: 12,
-    fontWeight: "700",
+    fontSize: 10.5,
+    lineHeight: 13,
+    fontFamily: fonts.medium,
+    fontWeight: "600",
     letterSpacing: 0.1,
+    includeFontPadding: false,
   },
   labelActive: {
     fontWeight: "800",
   },
   fab: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 2,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 3,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: -20,
-    marginBottom: 4,
-    shadowOpacity: 0.35,
+    marginTop: -24,
+    marginBottom: 3,
+    shadowOpacity: 0.36,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 5 },
-    elevation: 9,
+    elevation: 10,
   },
 });

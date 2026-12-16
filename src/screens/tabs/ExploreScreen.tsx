@@ -12,7 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
-import { useTheme } from "../../theme/ThemeProvider";
+import { topInset, useTheme } from "../../theme/ThemeProvider";
 import { PropertyApi, type PropertyQuery } from "../../lib/api";
 import type { Property } from "../../lib/types";
 import { PropertyCard } from "../../components/PropertyCard";
@@ -171,7 +171,7 @@ export function ExploreScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       {/* Search + filter bar */}
-      <View style={{ backgroundColor: colors.background, paddingTop: insets.top + 6 }}>
+      <View style={{ backgroundColor: colors.background, paddingTop: topInset(insets.top, 8) }}>
         <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
           <Text style={{ color: colors.text, fontSize: 21, fontWeight: "900" }}>
             {lockedPurpose ? "To-Let Rentals" : "Rental Homes"}

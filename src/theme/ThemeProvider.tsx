@@ -1,6 +1,20 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useColorScheme } from "react-native";
+import { Platform, StatusBar, useColorScheme } from "react-native";
+
+/** Shared platform-crisp font tokens; prevents Android vertical font clipping. */
+export const fonts = {
+  regular: Platform.select({ ios: "System", android: "sans-serif", default: "sans-serif" }),
+  medium: Platform.select({ ios: "System", android: "sans-serif-medium", default: "sans-serif-medium" }),
+  semiBold: Platform.select({ ios: "System", android: "sans-serif-medium", default: "sans-serif-medium" }),
+  bold: Platform.select({ ios: "System", android: "sans-serif", default: "sans-serif" }),
+} as const;
+
+/** Guaranteed status-bar clearance across Android edge-to-edge and notched devices. */
+export function topInset(insetsTop: number, extra = 10): number {
+  const androidStatus = Platform.OS === "android" ? (StatusBar.currentHeight ?? 24) : 0;
+  return Math.max(insetsTop, androidStatus) + extra;
+}
 
 type Mode = "light" | "dark" | "system";
 

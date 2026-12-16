@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { Button } from "../../components/ui/Button";
+import { GoogleAuthButton } from "../../components/ui/GoogleAuthButton";
 import { Input } from "../../components/ui/Input";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useAuth } from "../../auth/AuthProvider";
@@ -19,6 +20,7 @@ export function RegisterScreen() {
   const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phone: "", password: "", confirmPassword: "" });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [agreed, setAgreed] = useState(true);
 
   const set = (k: keyof typeof form, v: string) => {
@@ -62,7 +64,11 @@ export function RegisterScreen() {
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </Pressable>
       </View>
-      <View style={styles.body}>
+      <ScrollView
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[styles.title, { color: colors.text }]}>Create your account</Text>
         <Text style={[styles.sub, { color: colors.textMuted }]}>
           Book site visits, save favourites and get rental leads — all free.
@@ -83,11 +89,32 @@ export function RegisterScreen() {
               {agreed ? <Ionicons name="checkmark" size={15} color="#fff" /> : null}
             </View>
             <Text style={{ color: colors.textMuted, fontSize: 13, flex: 1 }}>
-              I agree to the <Text style={{ color: colors.primary, fontWeight: "700" }}>Terms & Privacy Policy</Text>
+              I agree to the{" "}
+              <Text
+                onPress={() => navigation.navigate("PrivacyPolicy")}
+                style={{ color: colors.primary, fontWeight: "700", textDecorationLine: "underline" }}
+              >
+                Terms & Privacy Policy
+              </Text>
             </Text>
           </Pressable>
 
-          <Button label="Create account" loading={loading} disabled={loading} onPress={submit} style={{ marginTop: 4, height: 52 }} />
+          <Button label="Create account" loading={loading} disabled={loading || googleLoading} onPress={submit} style={{ marginTop: 4, height: 52 }} />
+
+          <View style={styles.divider}>
+            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+            <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: "700" }}>OR</Text>
+            <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
+          </View>
+
+          <GoogleAuthButton
+            disabled={loading}
+            onLoadingChange={setGoogleLoading}
+            onSuccess={() => {
+              if (fromGuest) navigation.goBack();
+            }}
+          />
+
           <View style={styles.footer}>
             <Text style={{ color: colors.textMuted, fontSize: 14 }}>Already registered? </Text>
             <Pressable
@@ -100,7 +127,7 @@ export function RegisterScreen() {
             </Pressable>
           </View>
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -109,11 +136,13 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { paddingHorizontal: 10, paddingTop: 4 },
   back: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  body: { flex: 1, paddingHorizontal: 22, paddingTop: 8, paddingBottom: 24 },
+  body: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 8, paddingBottom: 28 },
   title: { fontSize: 26, fontWeight: "900" },
   sub: { fontSize: 14, marginTop: 6 },
   row: { flexDirection: "row", gap: 12 },
   agree: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 },
   box: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  divider: { flexDirection: "row", alignItems: "center", gap: 10 },
+  dividerLine: { flex: 1, height: 1, opacity: 0.7 },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 14 },
 });

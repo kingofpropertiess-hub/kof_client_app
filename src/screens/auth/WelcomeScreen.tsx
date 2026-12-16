@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { Button } from "../../components/ui/Button";
+import { GoogleAuthButton } from "../../components/ui/GoogleAuthButton";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useAuth } from "../../auth/AuthProvider";
 import type { NavigationProp } from "@react-navigation/native";
@@ -66,6 +67,9 @@ export function WelcomeScreen() {
             label="Sign in"
             onPress={() => navigation.navigate("Login")}
             variant="outline"
+            style={{ width: "100%", height: 52, borderRadius: 999, marginTop: 10 }}
+          />
+          <GoogleAuthButton
             style={{ width: "100%", height: 52, borderRadius: 999, marginTop: 10 }}
           />
           <Pressable

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTheme } from "../../theme/ThemeProvider";
+import { topInset, useTheme } from "../../theme/ThemeProvider";
 import { StayApi } from "../../lib/api";
 import type { Stay } from "../../lib/types";
 import { SmartImage } from "../../components/ui/SmartImage";
@@ -48,7 +48,7 @@ export function StaysScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={{ paddingTop: insets.top + 4 }}>
+      <View style={{ paddingTop: topInset(insets.top, 8) }}>
         <ScreenHeader title="Stays & Hourly Hotels" subtitle="Hotels and villas for a few hours of rest" />
       </View>
       <FlatList

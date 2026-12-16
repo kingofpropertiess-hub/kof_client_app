@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { NavigationContainer, DefaultTheme, DarkTheme } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { StyleSheet, View } from "react-native";
+import { StatusBar, StyleSheet, View } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { useAuth } from "../auth/AuthProvider";
 import { SplashScreen } from "../screens/splash/SplashScreen";
@@ -113,7 +113,8 @@ export function RootNavigator() {
   };
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
       <NavigationContainer theme={navTheme}>
         {status === "guest" && !guestMode ? (
           <AuthStack />

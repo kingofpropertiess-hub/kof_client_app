@@ -3,25 +3,35 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SecureStorage } from "../lib/secureStorage";
 import { AuthApi, setTokenProvider, setUnauthorizedHandler } from "../lib/api";
 import type { ApiUser } from "../lib/types";
-import { googleSignin } from "./googleSignin";
+import {
+  getGoogleWebClientId,
+  googleSignin,
+  GoogleSignInCancelledError,
+} from "./googleSignin";
 
 const TOKEN_KEY = "kop_auth_token";
 const USER_KEY = "kop_auth_user";
 const GUEST_KEY = "kop_guest_mode";
 
-// Web client ID from the Google Cloud project (same OAuth client the website
-// uses). This is required on devices so the sign-in response returns an idToken
-// that the backend can verify.
-const GOOGLE_WEB_CLIENT_ID =
-  "140325892562-5td20qc5upvq0tva81ojev5snif2hjv3.apps.googleusercontent.com";
+let googleConfigured = false;
 
-// Google Sign-in is loaded lazily and safely: if the native module isn't in the
-// installed APK (e.g. a debug build made before the dependency was linked), the
-// app must still boot — only Google sign-in itself reports as unavailable.
-googleSignin?.GoogleSignin.configure({
-  webClientId: GOOGLE_WEB_CLIENT_ID,
-  offlineAccess: false,
-});
+function ensureGoogleConfigured() {
+  if (!googleSignin) return;
+  if (googleConfigured) return;
+  googleSignin.GoogleSignin.configure({
+    webClientId: getGoogleWebClientId(),
+    offlineAccess: false,
+  });
+  googleConfigured = true;
+}
+
+// Configure lazily at startup so native Google Sign-In is warmed up when present,
+// while still allowing the app to boot if the native module is absent.
+try {
+  ensureGoogleConfigured();
+} catch {
+  googleConfigured = false;
+}
 
 type Status = "loading" | "authed" | "guest";
 
@@ -157,20 +167,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       );
     }
     try {
+      ensureGoogleConfigured();
       const { GoogleSignin } = googleSignin;
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       const result = await GoogleSignin.signIn();
       // v13+ returns { type: "success", data } | { type: "cancelled" }.
       if (result.type !== "success" || !result.data) {
-        throw new Error("Google sign in was cancelled.");
+        throw new GoogleSignInCancelledError();
       }
       const info = result.data;
+      let idToken = info.idToken ?? null;
+      let accessToken: string | null = null;
+
+      if (!idToken && typeof GoogleSignin.getTokens === "function") {
+        try {
+          const tokens = await GoogleSignin.getTokens();
+          idToken = tokens?.idToken || null;
+          accessToken = tokens?.accessToken || null;
+        } catch {
+          // Proceed with profile info + idToken fallback
+        }
+      }
+
+      const fullName =
+        info.user.name ||
+        [info.user.givenName, info.user.familyName].filter(Boolean).join(" ").trim();
 
       const authRes = await AuthApi.googleAuth({
-        idToken: info.idToken ?? null,
+        idToken,
+        accessToken,
         email: info.user.email,
         firstName: info.user.givenName ?? "",
         lastName: info.user.familyName ?? "",
+        name: fullName,
+        photo: info.user.photo ?? "",
+        picture: info.user.photo ?? "",
         uid: info.user.id,
         loginType: "user",
       });
@@ -179,18 +210,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return applySession({ token: authRes.token, user: authRes.user });
     } catch (err) {
+      if (err instanceof GoogleSignInCancelledError) {
+        throw err;
+      }
       if (googleSignin && googleSignin.isErrorWithCode(err)) {
-        switch ((err as { code?: string | number }).code) {
-          case googleSignin.statusCodes.SIGN_IN_CANCELLED:
-            throw new Error("Google sign in was cancelled. Please try again.");
-          case googleSignin.statusCodes.IN_PROGRESS:
-            throw new Error("A Google sign in is already in progress.");
-          case googleSignin.statusCodes.PLAY_SERVICES_NOT_AVAILABLE:
-            throw new Error(
-              "Google Play Services are not available on this device."
-            );
-          default:
-            break;
+        const code = String((err as { code?: string | number }).code ?? "");
+        if (code === String(googleSignin.statusCodes.SIGN_IN_CANCELLED) || code === "12501") {
+          throw new GoogleSignInCancelledError();
+        }
+        if (code === String(googleSignin.statusCodes.IN_PROGRESS)) {
+          throw new Error("A Google sign in is already in progress.");
+        }
+        if (code === String(googleSignin.statusCodes.PLAY_SERVICES_NOT_AVAILABLE)) {
+          throw new Error(
+            "Google Play Services are not available or need an update on this device."
+          );
+        }
+        if (code === "10") {
+          throw new Error(
+            "Google Sign-In setup incomplete (Code 10: DEVELOPER_ERROR). Please add your app SHA-1 fingerprint & Web Client ID in Firebase Console and rebuild."
+          );
+        }
+        if (code === "7") {
+          throw new Error(
+            "Network error while connecting to Google. Please check your internet connection."
+          );
         }
       }
       throw err;
@@ -202,6 +246,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await AuthApi.logout();
     } catch {
       // Network failures must not trap the user in a signed-in UI.
+    }
+    try {
+      await googleSignin?.GoogleSignin.signOut();
+    } catch {
+      // Ignore if user didn't sign in with Google or native module unavailable.
     }
     try {
       await SecureStorage.deleteItemAsync(TOKEN_KEY);

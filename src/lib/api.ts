@@ -47,7 +47,12 @@ export const AuthApi = {
     }),
 
   googleAuth: (body: Record<string, unknown>) =>
-    request<AuthResponse>(`${BASE}/auth/google`, { method: "POST", body, timeoutMs: AUTH_TIMEOUT_MS }),
+    request<AuthResponse>(`${BASE}/auth/google`, {
+      method: "POST",
+      body,
+      timeoutMs: AUTH_TIMEOUT_MS,
+      skipGuard: true,
+    }),
 
   me: () => request<{ success: boolean; user: ApiUser }>(`${BASE}/auth/me`, { timeoutMs: AUTH_TIMEOUT_MS }),
 
