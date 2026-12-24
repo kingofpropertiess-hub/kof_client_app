@@ -16,6 +16,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useAuth } from "../../auth/AuthProvider";
 import { useAuthGate } from "../../auth/useAuthGate";
 import { BookingApi, PropertyApi, WishlistApi, InquiryApi } from "../../lib/api";
+import { payWithRazorpay } from "../../lib/razorpay";
 import type { Property, PropertySlot, Booking } from "../../lib/types";
 import { SmartImage } from "../../components/ui/SmartImage";
 import { ModalSheet } from "../../components/ui/ModalSheet";
@@ -23,7 +24,7 @@ import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { StateView } from "../../components/ui/StateView";
 import { BookingConfirmSheet, BookingSuccessSheet, bookingRef } from "../../components/booking/BookingSheets";
-import { dateStrip, toISODate, formatSlotLabel } from "../../utils/format";
+import { dateStrip, toISODate, formatSlotLabel, formatPriceINR } from "../../utils/format";
 import { FieldErrors, hasErrors, validateContact } from "../../utils/validation";
 
 export function PropertyDetailScreen({ navigation }: { navigation: any }) {
@@ -52,7 +53,11 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [bookingDone, setBookingDone] = useState<Booking | null>(null);
+  const [bookingDone, setBookingDone] = useState<{
+    booking: Booking;
+    paymentId?: string;
+    paidAmount?: number;
+  } | null>(null);
   const [formErrors, setFormErrors] = useState<FieldErrors>({});
 
   // Inquiry
@@ -113,6 +118,13 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
     return list;
   }, [property]);
 
+  const payablePrice = property ? Number(property.price || 0) : 0;
+  const canPayOnline = Number.isFinite(payablePrice) && payablePrice >= 1 && payablePrice <= 1000000;
+  const isRentalListing =
+    property?.listingType === "TO_LET" ||
+    property?.purpose === "rent" ||
+    property?.purpose === "to-let";
+
   const submitVisitBooking = async () => {
     if (!property || !selectedSlot) return;
     const e = validateContact(form);
@@ -121,24 +133,86 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const res = await BookingApi.create({
-        propertyId: property._id,
-        propertyTitle: property.title,
-        vendorId: property.vendorId,
-        bookingDate: slotDate,
-        startTime: selectedSlot.startTime,
-        endTime: selectedSlot.endTime,
-        slotLabel: selectedSlot.slotLabel,
-        selectedSlots: [{ startTime: selectedSlot.startTime, endTime: selectedSlot.endTime, slotLabel: selectedSlot.slotLabel }],
-        guests: 1,
-        customerName: form.name.trim(),
-        customerEmail: form.email.trim(),
-        customerPhone: form.phone.trim(),
-      });
-      if (res?.booking) {
-        setBookingDone(res.booking);
+      const slotSummary = selectedSlot.slotLabel;
+      if (canPayOnline) {
+        const result = await payWithRazorpay({
+          payload: {
+            propertyId: property._id,
+            propertyTitle: property.title,
+            vendorId: property.vendorId,
+            customerName: form.name.trim(),
+            customerEmail: form.email.trim(),
+            customerPhone: form.phone.trim(),
+            name: form.name.trim(),
+            email: form.email.trim(),
+            phone: form.phone.trim(),
+            bookingDate: slotDate,
+            startTime: selectedSlot.startTime,
+            endTime: selectedSlot.endTime,
+            slotLabel: slotSummary,
+            selectedSlots: [{ startTime: selectedSlot.startTime, endTime: selectedSlot.endTime, slotLabel: slotSummary }],
+            service: `${property.title} — ${isRentalListing ? "Room / Rental Booking" : "Booking"} (${formatSlotLabel(slotSummary)})`,
+            checkIn: slotDate,
+            checkOut: slotDate,
+            date: slotDate,
+            time: slotSummary,
+            guests: 1,
+          },
+          description: `${property.title} (${formatSlotLabel(slotSummary)})`,
+          prefill: {
+            name: form.name.trim(),
+            email: form.email.trim(),
+            contact: form.phone.trim(),
+          },
+        });
+        if (!result.success) {
+          setSubmitError(result.error || "Payment could not be completed. Please try again.");
+          return;
+        }
+        const confirmedBooking: Booking = result.booking || {
+          _id: result.bookingId || "",
+          id: result.bookingId || "",
+          propertyId: property._id,
+          propertyTitle: property.title,
+          customerName: form.name.trim(),
+          customerEmail: form.email.trim(),
+          customerPhone: form.phone.trim(),
+          checkIn: slotDate,
+          checkOut: slotDate,
+          guests: 1,
+          amount: result.amount ?? payablePrice,
+          paymentStatus: "Paid",
+          bookingStatus: "Confirmed",
+          bookingDate: slotDate,
+          slotLabel: slotSummary,
+        };
+        setBookingDone({
+          booking: confirmedBooking,
+          paymentId: result.paymentId,
+          paidAmount: result.amount ?? payablePrice,
+        });
         setConfirmOpen(false);
         setSlots(prev => prev.map(s => (s.slotLabel === selectedSlot.slotLabel ? { ...s, status: "Booked" } : s)));
+      } else {
+        const res = await BookingApi.create({
+          propertyId: property._id,
+          propertyTitle: property.title,
+          vendorId: property.vendorId,
+          bookingDate: slotDate,
+          startTime: selectedSlot.startTime,
+          endTime: selectedSlot.endTime,
+          slotLabel: selectedSlot.slotLabel,
+          selectedSlots: [{ startTime: selectedSlot.startTime, endTime: selectedSlot.endTime, slotLabel: selectedSlot.slotLabel }],
+          guests: 1,
+          customerName: form.name.trim(),
+          customerEmail: form.email.trim(),
+          customerPhone: form.phone.trim(),
+        });
+        if (res?.booking) {
+          setBookingDone({ booking: res.booking });
+          setConfirmOpen(false);
+          setSlots(prev => prev.map(s => (s.slotLabel === selectedSlot.slotLabel ? { ...s, status: "Booked" } : s)));
+        }
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Booking failed";
@@ -340,8 +414,12 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
           {/* Slot booking */}
           {property.isTimeSlotEnabled !== false && property.bookingType !== "Full Day" ? (
             <View style={[styles.section, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <Text style={[styles.secTitle, { color: colors.text }]}>Book a site visit</Text>
-              <Text style={{ color: colors.textMuted, fontSize: 12.5, marginTop: 3 }}>Pick a date to see live slot availability.</Text>
+              <Text style={[styles.secTitle, { color: colors.text }]}>
+                {canPayOnline ? (isRentalListing ? "Book room & pay online" : "Book slot & pay online") : "Book a site visit"}
+              </Text>
+              <Text style={{ color: colors.textMuted, fontSize: 12.5, marginTop: 3 }}>
+                Pick a date to see live slot availability.
+              </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12 }} contentContainerStyle={{ gap: 8 }}>
                 {dateStrip(14).map(d => (
                   <Pressable key={d.date} onPress={() => setSlotDate(d.date)} style={[styles.dateChip, { backgroundColor: slotDate === d.date ? colors.primary : colors.chipBg }, { borderColor: slotDate === d.date ? colors.primary : colors.border }]}>
@@ -380,10 +458,16 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
               )}
 
               <Button
-                label={user ? "Continue visit booking" : "Sign in to book a visit"}
+                label={
+                  user
+                    ? canPayOnline
+                      ? `Continue · ${formatPriceINR(payablePrice)}`
+                      : "Continue visit booking"
+                    : "Sign in to book"
+                }
                 disabled={!selectedSlot}
                 onPress={() => {
-                  if (!requireAuth("Sign in to book a site visit.")) return;
+                  if (!requireAuth("Sign in to continue booking.")) return;
                   setSubmitError(null);
                   setConfirmOpen(true);
                 }}
@@ -413,16 +497,22 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
         {/* Sticky CTA bar */}
         <View style={[styles.ctaBar, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: 12 + 16 }]}>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.textMuted, fontSize: 11.5 }}>Site visit</Text>
+            <Text style={{ color: colors.textMuted, fontSize: 11.5 }}>
+              {canPayOnline ? (isRentalListing ? "Room / Rental booking" : "Booking amount") : "Site visit"}
+            </Text>
             <Text style={{ color: colors.text, fontWeight: "900", fontSize: 16 }}>
-              {selectedSlot ? `${selectedSlot.startTime} · ${slotDate}` : "Select a slot"}
+              {selectedSlot
+                ? canPayOnline
+                  ? `${formatPriceINR(payablePrice)} · ${selectedSlot.startTime}`
+                  : `${selectedSlot.startTime} · ${slotDate}`
+                : "Select a slot"}
             </Text>
           </View>
           <Button
-            label={selectedSlot ? "Book visit" : "Pick a slot first"}
+            label={selectedSlot ? (canPayOnline ? "Pay & Book" : "Book visit") : "Pick a slot first"}
             disabled={!selectedSlot}
             onPress={() => {
-              if (!requireAuth("Sign in to book a site visit.")) return;
+              if (!requireAuth("Sign in to continue booking.")) return;
               setSubmitError(null);
               setConfirmOpen(true);
             }}
@@ -434,36 +524,65 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
         <BookingConfirmSheet
           visible={confirmOpen}
           onClose={() => setConfirmOpen(false)}
-          eyebrow="Site visit"
+          eyebrow={canPayOnline ? (isRentalListing ? "Rental booking" : "Online booking") : "Site visit"}
           title="Review & confirm"
           hero={{ icon: "calendar-outline", title: property.title, subtitle: [property.locality, property.city].filter(Boolean).join(", ") }}
           details={[
-            { label: "Visit date", value: slotDate },
+            { label: "Booking date", value: slotDate },
             { label: "Time slot", value: formatSlotLabel(selectedSlot?.slotLabel || "") },
             { label: "Dealer", value: property.dealer || "Owner" },
           ]}
-          total={{ value: "Free", sub: "Site visits don't require any payment" }}
-          perks={["No payment needed", "Free reschedule", "Instant confirmation"]}
+          total={
+            canPayOnline
+              ? {
+                  value: formatPriceINR(payablePrice),
+                  sub: isRentalListing ? "Rent / booking payment via Razorpay" : "Booking amount via Razorpay",
+                }
+              : { value: "Free", sub: "Site visits don't require any payment" }
+          }
+          perks={
+            canPayOnline
+              ? ["Secured by Razorpay", "UPI · Cards · NetBanking", "Instant confirmation"]
+              : ["No payment needed", "Free reschedule", "Instant confirmation"]
+          }
           contact={{ name: form.name, email: form.email, phone: form.phone }}
           onContactChange={patch => setForm(p => ({ ...p, ...patch }))}
           errors={formErrors}
           error={submitError}
-          submitLabel={submitting ? "Confirming…" : "Confirm visit"}
+          submitLabel={
+            submitting
+              ? canPayOnline
+                ? "Opening payment…"
+                : "Confirming…"
+              : canPayOnline
+              ? `Pay ${formatPriceINR(payablePrice)} & Book`
+              : "Confirm visit"
+          }
           submitting={submitting}
           onSubmit={submitVisitBooking}
-          footnote="No payment is charged now. You'll only pay if the vendor confirms a paid plan."
+          footnote={
+            canPayOnline
+              ? "Secured by Razorpay. Your booking is confirmed automatically once payment verifies."
+              : "No payment is charged now. You'll only pay if the vendor confirms a paid plan."
+          }
         />
 
         {/* Booking success */}
         <BookingSuccessSheet
           visible={!!bookingDone}
-          status={bookingDone?.bookingStatus}
-          title="Visit booked!"
-          message="Your site visit is booked. The vendor has been notified — see you there!"
+          status={bookingDone?.booking?.bookingStatus}
+          title={bookingDone?.paymentId ? "Payment & booking confirmed!" : "Visit booked!"}
+          message={
+            bookingDone?.paymentId
+              ? "Your Razorpay payment is verified and your booking is confirmed."
+              : "Your site visit is booked. The vendor has been notified — see you there!"
+          }
           details={[
-            ...(bookingDone?._id ? [{ label: "Reference", value: bookingRef(bookingDone._id) }] : []),
-            { label: "Property", value: bookingDone?.propertyTitle || property.title },
+            ...(bookingDone?.booking?._id ? [{ label: "Reference", value: bookingRef(bookingDone.booking._id) }] : []),
+            { label: "Property", value: bookingDone?.booking?.propertyTitle || property.title },
             { label: "Date & slot", value: `${slotDate} · ${formatSlotLabel(selectedSlot?.slotLabel || "")}` },
+            ...(bookingDone?.paymentId ? [{ label: "Payment ID", value: bookingDone.paymentId }] : []),
+            ...(bookingDone?.paidAmount ? [{ label: "Paid", value: formatPriceINR(bookingDone.paidAmount) }] : []),
           ]}
           onViewBookings={() => { setBookingDone(null); navigation.navigate("Main", { screen: "Bookings" } as never); }}
           secondaryLabel="Done"

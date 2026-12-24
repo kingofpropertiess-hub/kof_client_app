@@ -155,6 +155,8 @@ export function BookingDetailScreen({ navigation }: { navigation: any }) {
             {[
               { l: "Reference", v: bookingRef(booking._id) },
               { l: "Service", v: booking.service || "Property Booking" },
+              { l: "Payment status", v: String(booking.paymentStatus || "Pending") },
+              booking.razorpayOrderId ? { l: "Razorpay Order", v: booking.razorpayOrderId } : null,
               { l: "Date", v: booking.bookingDate ? formatDatePretty(booking.bookingDate) : "—" },
               { l: "Slot", v: booking.slotLabel ? formatSlotLabel(booking.slotLabel) : booking.checkIn || "—" },
               { l: "Guests", v: String(booking.guests || 1) },

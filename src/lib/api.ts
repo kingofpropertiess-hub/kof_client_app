@@ -294,6 +294,74 @@ export const BookingApi = {
     }),
 };
 
+// ---------- Payments (Razorpay) ----------
+export interface RazorpayConfigResponse {
+  success: boolean;
+  enabled: boolean;
+  keyId: string;
+  mode: "live" | "test";
+  currency: string;
+  minAmount: number;
+  maxAmount: number;
+}
+
+export interface RazorpayOrderResponse {
+  success: boolean;
+  orderId: string;
+  amount: number;
+  amountPaise: number;
+  currency: string;
+  keyId: string;
+  mode: "live" | "test";
+  bookingId: string;
+  receipt?: string;
+}
+
+export interface RazorpayVerifyResponse {
+  success: boolean;
+  booking?: Booking;
+  payment?: {
+    _id?: string;
+    transactionId?: string;
+    razorpayOrderId?: string;
+    razorpayPaymentId?: string;
+    amount?: number;
+    status?: string;
+    paymentMethod?: string;
+  };
+  alreadyProcessed?: boolean;
+}
+
+export const PaymentApi = {
+  config: () =>
+    request<RazorpayConfigResponse>(`${BASE}/payments/razorpay/config`, { auth: false }),
+  createOrder: (body: Record<string, unknown>) =>
+    request<RazorpayOrderResponse>(`${BASE}/payments/razorpay/order`, {
+      method: "POST",
+      body,
+      timeoutMs: AUTH_TIMEOUT_MS,
+    }),
+  verifyPayment: (body: { orderId: string; paymentId: string; signature: string }) =>
+    request<RazorpayVerifyResponse>(`${BASE}/payments/razorpay/verify`, {
+      method: "POST",
+      body,
+      timeoutMs: AUTH_TIMEOUT_MS,
+    }),
+  cancelOrder: (orderId: string) =>
+    request<{ success: boolean }>(`${BASE}/payments/razorpay/cancel`, {
+      method: "POST",
+      body: { orderId },
+    }),
+  orderStatus: (orderId: string) =>
+    request<{
+      success: boolean;
+      status: string;
+      bookingId: string | null;
+      paymentStatus: string | null;
+      bookingStatus: string | null;
+    }>(`${BASE}/payments/razorpay/order/${encodeURIComponent(orderId)}/status`),
+};
+
 // ---------- Wishlist ----------
 export const WishlistApi = {
   ids: () => request<{ success: boolean; savedPropertyIds?: number[] | string[]; ids?: (number | string)[] | { propertyId: number | string }[]; savedProperties?: { propertyId: number | string }[] }>(`${BASE}/wishlist/saved-properties`),

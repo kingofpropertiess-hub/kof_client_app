@@ -70,3 +70,6 @@ export const REQUEST_TIMEOUT_MS = 90000;
 
 /** Cold-start tolerance for auth (register/login) — first hit on a sleeping server can take a while. */
 export const AUTH_TIMEOUT_MS = 75000;
+
+/** Public Razorpay Key ID (secret stays strictly on the backend). */
+export const RAZORPAY_KEY_ID = "rzp_live_UEI7LNoeYh7YXv";

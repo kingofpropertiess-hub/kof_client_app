@@ -14,6 +14,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useAuth } from "../../auth/AuthProvider";
 import { useAuthGate } from "../../auth/useAuthGate";
 import { StayApi, BookingApi } from "../../lib/api";
+import { payWithRazorpay } from "../../lib/razorpay";
 import type { Stay, RoomTypeLike, PropertySlot } from "../../lib/types";
 import { SmartImage } from "../../components/ui/SmartImage";
 import { Button } from "../../components/ui/Button";
@@ -57,7 +58,13 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ bookingId?: string; roomNumber: string; status: string } | null>(null);
+  const [done, setDone] = useState<{
+    bookingId?: string;
+    roomNumber: string;
+    status: string;
+    paymentId?: string;
+    paidAmount?: number;
+  } | null>(null);
 
   useEffect(() => {
     if (user) setContact({ name: user.fullName || "", email: user.email || "", phone: user.phone || "" });
@@ -163,27 +170,43 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      if (roomType) {
-        // Room types exist → allot a physical room (hotel hourly booking).
-        const res = await BookingApi.createHotelBooking({
-          stayId: stay._id,
-          roomTypeId: roomType._id,
-          date,
-          startTime: startMin,
-          duration,
-          guests,
-          customerName: contact.name.trim(),
-          customerEmail: contact.email.trim(),
-          customerPhone: contact.phone.trim(),
-          specialRequests: special.trim(),
+      const fallbackRoomId = stay.rooms?.[0]?._id;
+      if (roomType || fallbackRoomId) {
+        // Server computes the exact amount from room type + duration and creates a Razorpay order.
+        const result = await payWithRazorpay({
+          payload: {
+            stayId: stay._id,
+            ...(roomType ? { roomTypeId: roomType._id } : { roomId: fallbackRoomId }),
+            date,
+            startTime: startMin,
+            duration,
+            guests,
+            customerName: contact.name.trim(),
+            customerEmail: contact.email.trim(),
+            customerPhone: contact.phone.trim(),
+            specialRequests: special.trim(),
+          },
+          description: `${stay.name} — ${roomType?.name || "Room"} (${duration}h)`,
+          prefill: {
+            name: contact.name.trim(),
+            email: contact.email.trim(),
+            contact: contact.phone.trim(),
+          },
         });
+        if (!result.success) {
+          setSubmitError(result.error || "Payment could not be completed. Please try again.");
+          void checkAvailability();
+          return;
+        }
         setDone({
-          bookingId: res.booking?._id,
-          roomNumber: String(res.assignedRoomNumber ?? "—"),
-          status: res.booking?.bookingStatus || "Confirmed",
+          bookingId: result.bookingId,
+          roomNumber: String(result.booking?.roomNumber ?? "—"),
+          status: result.booking?.bookingStatus || "Confirmed",
+          paymentId: result.paymentId,
+          paidAmount: result.amount ?? total,
         });
       } else {
-        // No room types configured → book the stay itself via the general endpoint.
+        // Fallback if stay has no room types or physical rooms configured yet.
         const startMins = (() => {
           const [h, m] = startMin.split(":").map(Number);
           return (h || 0) * 60 + (m || 0);
@@ -381,7 +404,7 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
                 <Text style={{ color: colors.primary, fontSize: 22, fontWeight: "900" }}>{formatPriceINR(total)}</Text>
               </View>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
-                {["No prepayment", "Instant confirmation", "Free cancellation"].map(p => (
+                {["Razorpay secured", "Instant confirmation", "UPI · Cards · NetBanking"].map(p => (
                   <View key={p} style={[styles.perk, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     <Ionicons name="checkmark-circle" size={11} color={colors.success} />
                     <Text style={{ fontSize: 10.5, fontWeight: "700", color: colors.text }}>{p}</Text>
@@ -389,7 +412,7 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
                 ))}
               </View>
               <Button
-                label={user ? `Book now · ${formatPriceINR(total)}` : "Sign in to book"}
+                label={user ? `Pay & Book · ${formatPriceINR(total)}` : "Sign in to book"}
                 disabled={!user || todaySoldOut}
                 onPress={() => {
                   if (!requireAuth("Sign in to book an hourly stay.")) return;
@@ -429,7 +452,7 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
             { label: "Guests", value: String(guests) },
           ]}
           total={{ value: formatPriceINR(total), sub: `${formatPriceINR(pricePerHour)} × ${duration} hours` }}
-          perks={["Instant confirmation", "No prepayment", "Free cancellation"]}
+          perks={["Secured by Razorpay", "UPI · Cards · NetBanking", "Instant confirmation"]}
           contact={contact}
           onContactChange={patch => setContact(p => ({ ...p, ...patch }))}
           errors={errors}
@@ -437,10 +460,10 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
           special={special}
           onSpecialChange={setSpecial}
           error={submitError}
-          submitLabel={submitting ? "Confirming…" : "Confirm booking"}
+          submitLabel={submitting ? "Opening payment…" : `Pay ${formatPriceINR(total)} & Book`}
           submitting={submitting}
           onSubmit={submit}
-          footnote="Free cancellation. Pay at the property on check-in — nothing is charged online."
+          footnote="Secured by Razorpay. Your room is confirmed immediately after payment verification."
         />
 
         {/* Success */}
@@ -448,13 +471,18 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
           visible={!!done}
           status={done?.status}
           title={done ? `Room ${done.roomNumber} allotted` : ""}
-          message="Your booking is confirmed. Show it in My Bookings at check-in."
+          message={
+            done?.paymentId
+              ? "Payment verified and booking confirmed. Show this in My Bookings at check-in."
+              : "Your booking is confirmed. Show it in My Bookings at check-in."
+          }
           details={[
             ...(done?.bookingId ? [{ label: "Reference", value: bookingRef(done.bookingId) }] : []),
             { label: "Property name", value: stay.name },
             { label: "Date", value: date },
             { label: "Time", value: `${startMin} – ${fmtMin(endTimeMins)} (${duration}h)` },
-            { label: "Total", value: formatPriceINR(total) },
+            ...(done?.paymentId ? [{ label: "Payment ID", value: done.paymentId }] : []),
+            { label: done?.paymentId ? "Paid" : "Total", value: formatPriceINR(done?.paidAmount ?? total) },
           ]}
           onViewBookings={() => { setDone(null); navigation.navigate("Main", { screen: "Bookings" } as never); }}
           secondaryLabel="Done"

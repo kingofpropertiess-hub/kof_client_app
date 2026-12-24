@@ -106,6 +106,8 @@ export interface Booking {
   amount: number;
   paymentStatus?: "Pending" | "Paid" | "Failed" | "Refunded" | string;
   bookingStatus?: "Confirmed" | "Pending" | "Cancelled" | "Completed" | "Rejected" | string;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
   bookingDate?: string;
   startTime?: string;
   endTime?: string;
