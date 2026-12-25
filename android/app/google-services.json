@@ -1,65 +1,49 @@
 {
   "project_info": {
-    "project_number": "232102736488",
-    "project_id": "kinf-of-properties",
-    "storage_bucket": "kinf-of-properties.firebasestorage.app"
+    "project_number": "750980990084",
+    "project_id": "kingofproperties-6d3dd",
+    "storage_bucket": "kingofproperties-6d3dd.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:232102736488:android:7befcf1d6f1301a93a01dd",
+        "mobilesdk_app_id": "1:750980990084:android:52342c5d56b6afddcf6ed1",
         "android_client_info": {
           "package_name": "com.kingofproperties"
         }
       },
       "oauth_client": [
         {
-          "client_id": "232102736488-1i4d4cne5bjm80p4ahra33vj62q71vkl.apps.googleusercontent.com",
+          "client_id": "750980990084-6g5ne6l22so63gpn650p55c73e1jivm2.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.kingofproperties",
-            "certificate_hash": "6dc7e3b31e526c47fc2a88e5f8edd64a4f1f8bdf"
+            "certificate_hash": "173c6add52ceaf8a794a0417370f7d338670deb4"
           }
         },
         {
-          "client_id": "232102736488-holmdr2783tpfuv8bh8mf77pocolbej7.apps.googleusercontent.com",
+          "client_id": "750980990084-edjvndhi6opmsdomte7j06m35ccsf7tn.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.kingofproperties",
-            "certificate_hash": "6474920e50faa08262e70a7831249abf5b089187"
+            "certificate_hash": "360b834d0c466c1ec1aba3d4544fbc3042a4d269"
           }
         },
         {
-          "client_id": "232102736488-lgi952m4erl6dra0uesmbp8k1e4l00oe.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.kingofproperties",
-            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
-          }
-        },
-        {
-          "client_id": "232102736488-sfcvqfle18kn5j26v796vlncq1rgnrq8.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.kingofproperties",
-            "certificate_hash": "0296cd24b92b33100e0f60fdaefc309861f681e4"
-          }
-        },
-        {
-          "client_id": "232102736488-v14jrflckugk59m8uvfo2gb447hk0qlj.apps.googleusercontent.com",
+          "client_id": "750980990084-gd375s393o0b2g48skqg3mgf8t7g4l5d.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyCsSFtk1Ix2xC5fv5sr7TEkbIFY90M-WZA"
+          "current_key": "AIzaSyBfRg7Z5vo-WG7Qyp7P7-xDO165rtyOEEU"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "232102736488-v14jrflckugk59m8uvfo2gb447hk0qlj.apps.googleusercontent.com",
+              "client_id": "750980990084-gd375s393o0b2g48skqg3mgf8t7g4l5d.apps.googleusercontent.com",
               "client_type": 3
             }
           ]

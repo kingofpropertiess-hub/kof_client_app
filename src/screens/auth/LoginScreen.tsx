@@ -90,35 +90,6 @@ export function LoginScreen() {
             style={{ marginTop: 8, borderRadius: 14, height: 52 }}
           />
 
-          {/* Play Store Reviewer / Demo Quick Autofill */}
-          <Pressable
-            onPress={() => {
-              setEmail("demo@kingofproperties.com");
-              setPassword("Demo@123456");
-              setErrors({});
-            }}
-            style={({ pressed }) => [
-              styles.demoCard,
-              {
-                borderColor: colors.primary,
-                backgroundColor: colors.chipBg,
-                opacity: pressed ? 0.75 : 1,
-              },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Autofill Demo Reviewer Account"
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Ionicons name="key-outline" size={15} color={colors.primary} />
-              <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 13 }}>
-                Play Store Reviewer / Demo Account
-              </Text>
-            </View>
-            <Text style={{ color: colors.textMuted, fontSize: 11.5, marginTop: 3 }}>
-              Tap to fill demo@kingofproperties.com / Demo@123456
-            </Text>
-          </Pressable>
-
           {/* Separator */}
           <View style={styles.divider}>
             <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
@@ -172,12 +143,4 @@ const styles = StyleSheet.create({
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 20 },
   divider: { flexDirection: "row", alignItems: "center", gap: 10 },
   dividerLine: { flex: 1, height: 1, opacity: 0.7 },
-  demoCard: {
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
 });

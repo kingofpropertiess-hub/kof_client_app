@@ -67,9 +67,9 @@ export function isGoogleSignInCancelled(err: unknown): boolean {
   );
 }
 
-// Fallback Web Client ID from the shared King of Properties Google Cloud project.
+// Fallback Web Client ID from the shared King of Properties Firebase project (kingofproperties-6d3dd).
 const FALLBACK_GOOGLE_WEB_CLIENT_ID =
-  "140325892562-5td20qc5upvq0tva81ojev5snif2hjv3.apps.googleusercontent.com";
+  "750980990084-gd375s393o0b2g48skqg3mgf8t7g4l5d.apps.googleusercontent.com";
 
 interface GoogleServicesConfig {
   client?: Array<{
