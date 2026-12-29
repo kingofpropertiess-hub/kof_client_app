@@ -7,7 +7,7 @@ import { fonts, useTheme } from "../theme/ThemeProvider";
 
 /**
  * Premium footer navigation dock:
- * Home · Style · To-Let (raised primary FAB) · Bookings · AI · Profile
+ * Home · Style · KINGS · To-Let (raised primary FAB) · Bookings · AI · Profile
  */
 
 type IconName = string;
@@ -24,6 +24,8 @@ const ITEMS: Item[] = [
   { route: "Style", label: "Style", icon: "color-palette-outline", activeIcon: "color-palette" },
   { route: "Bookings", label: "Bookings", icon: "calendar-outline", activeIcon: "calendar" },
   { route: "Profile", label: "Profile", icon: "person-outline", activeIcon: "person" },
+  // Rendered between Style and the center FAB (see JSX below).
+  { route: "Kings", label: "KINGS", icon: "play-circle-outline", activeIcon: "play-circle" },
 ];
 
 /** Routes that belong to the Home discovery flow. */
@@ -98,6 +100,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
       <View style={styles.row}>
         {renderItem(ITEMS[0])}
         {renderItem(ITEMS[1])}
+        {renderItem(ITEMS[4])}
 
         {/* Center raised To-Let action */}
         <Pressable

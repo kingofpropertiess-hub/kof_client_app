@@ -35,11 +35,13 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>King of Properties uses the camera so you can take a profile photo.</string>
+	<string>King of Properties uses the camera so you can take a profile photo or record a KINGS video.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string></string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>King of Properties uses the microphone so you can record audio for your KINGS videos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>King of Properties needs photo library access so you can choose a profile photo.</string>
+	<string>King of Properties needs photo and video library access so you can choose a profile photo or upload a KINGS video.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

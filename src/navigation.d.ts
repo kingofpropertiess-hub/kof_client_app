@@ -20,6 +20,15 @@ declare global {
       EditProfile: undefined;
       Experts: undefined;
       AiChat: { seedMessage?: string } | undefined;
+      KingsSearch: { hashtag?: string; q?: string } | undefined;
+      KingsProfile: { id: string };
+      KingsUpload: undefined;
+      KingsMyKings: undefined;
+      KingsChatList: undefined;
+      KingsChat: {
+        conversationId: string;
+        peer: { id: string; name: string; avatar?: string | null; role?: string };
+      };
     }
 
     interface TabParamList {
@@ -27,6 +36,7 @@ declare global {
       Style: { tab?: boolean } | undefined;
       ToLet: { purpose?: string; lockedPurpose?: boolean } | undefined;
       Profile: undefined;
+      Kings: { type?: string; focusVideoId?: string } | undefined;
       Explore: { search?: string; purpose?: string; category?: string; lockedPurpose?: boolean } | undefined;
       Stays: undefined;
       Bookings: undefined;

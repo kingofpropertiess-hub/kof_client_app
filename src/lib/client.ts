@@ -8,6 +8,10 @@ let onUnauthorized: (() => void) | null = null;
 export function setTokenProvider(fn: () => string | null) {
   tokenGetter = fn;
 }
+/** Current bearer token (for raw uploads via XMLHttpRequest, which bypass `request`). */
+export function getToken(): string | null {
+  return tokenGetter();
+}
 export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn;
 }

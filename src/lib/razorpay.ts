@@ -3,9 +3,15 @@ import { PaymentApi, type RazorpayOrderResponse } from "./api";
 import { RAZORPAY_KEY_ID } from "./config";
 import type { Booking } from "./types";
 
+/**
+ * Booking payload sent to the backend (server computes the safe payable amount).
+ * Include `kingsVideoId` when the booking originated from a KINGS video so the
+ * backend can validate the link and record conversion attribution.
+ */
+export type RazorpayBookingPayload = Record<string, unknown> & { kingsVideoId?: string };
+
 export interface RazorpayPayArgs {
-  /** Booking payload sent to backend. Server computes the safe payable amount. */
-  payload: Record<string, unknown>;
+  payload: RazorpayBookingPayload;
   description: string;
   prefill?: { name?: string; email?: string; contact?: string };
 }

@@ -18,6 +18,8 @@ export type TabParamList = {
   Style: { tab?: boolean } | undefined;
   ToLet: { purpose?: string; lockedPurpose?: boolean } | undefined;
   Profile: undefined;
+  /** KINGS short-video feed. `focusVideoId` opens the feed scrolled to one video. */
+  Kings: { type?: string; focusVideoId?: string } | undefined;
   /** Hidden from the footer bar, still reachable from Home / cards. */
   Explore: { search?: string; purpose?: string; category?: string; lockedPurpose?: boolean } | undefined;
   Stays: undefined;
@@ -40,6 +42,21 @@ export type MainStackParamList = {
   /** Style expert profile (web: /style/:id). */
   ExpertDetail: { id: string };
   AiChat: { seedMessage?: string } | undefined;
+  /** KINGS discovery: search results + suggestions. */
+  KingsSearch: { hashtag?: string; q?: string } | undefined;
+  /** KINGS creator profile. */
+  KingsProfile: { id: string };
+  /** KINGS upload / create flow. */
+  KingsUpload: undefined;
+  /** Own KINGS management (edit caption, delete, moderation status). */
+  KingsMyKings: undefined;
+  /** KINGS direct messages inbox. */
+  KingsChatList: undefined;
+  /** One KINGS conversation. */
+  KingsChat: {
+    conversationId: string;
+    peer: { id: string; name: string; avatar?: string | null; role?: string };
+  };
   /** Also reachable from guest mode as modals, so guests can upgrade in place. */
   Login: { fromGuest?: boolean } | undefined;
   Register: { fromGuest?: boolean } | undefined;

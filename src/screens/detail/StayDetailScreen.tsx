@@ -35,6 +35,10 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
   const { colors } = useTheme();
   const route = useRoute<any>();
   const id = route.params?.id;
+  /** Set only when this stay was opened from a KINGS video — passed through for attribution. */
+  const kingsVideoId: string | undefined = route.params?.kingsVideoId
+    ? String(route.params.kingsVideoId)
+    : undefined;
   const { user } = useAuth();
   const requireAuth = useAuthGate();
 
@@ -185,6 +189,7 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
             customerEmail: contact.email.trim(),
             customerPhone: contact.phone.trim(),
             specialRequests: special.trim(),
+            ...(kingsVideoId ? { kingsVideoId } : {}),
           },
           description: `${stay.name} — ${roomType?.name || "Room"} (${duration}h)`,
           prefill: {
@@ -229,6 +234,7 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
           customerName: contact.name.trim(),
           customerEmail: contact.email.trim(),
           customerPhone: contact.phone.trim(),
+          ...(kingsVideoId ? { kingsVideoId } : {}),
         });
         setDone({
           bookingId: res.booking?._id || res.bookingId,

@@ -1,4 +1,4 @@
-import { BASE, request, setTokenProvider, setUnauthorizedHandler } from "./client";
+import { BASE, ApiError, getToken, request, setTokenProvider, setUnauthorizedHandler } from "./client";
 import { AUTH_TIMEOUT_MS } from "./config";
 import type {
   ApiUser,
@@ -10,6 +10,15 @@ import type {
   Stay,
   StyleExpert,
   RoomTypeLike,
+  KingsComment,
+  KingsConversation,
+  KingsConversationsResponse,
+  KingsFeedResponse,
+  KingsMessage,
+  KingsProfile,
+  KingsSearchSuggestions,
+  KingsVideo,
+  KingsVideoListResponse,
 } from "./types";
 
 // Re-export for consumers
@@ -274,13 +283,20 @@ export const StayApi = {
 };
 
 // ---------- Bookings ----------
+/**
+ * Booking payload. `kingsVideoId` is optional and only set when the booking
+ * originated from a KINGS video — the backend validates the link and records
+ * conversion attribution.
+ */
+export type BookingPayload = Record<string, unknown> & { kingsVideoId?: string };
+
 export const BookingApi = {
-  create: (body: Record<string, unknown>) =>
+  create: (body: BookingPayload) =>
     request<{ success: boolean; message: string; booking: Booking; bookingId: string }>(
       `${BASE}/bookings/bookings`,
       { method: "POST", body }
     ),
-  createHotelBooking: (body: Record<string, unknown>) =>
+  createHotelBooking: (body: BookingPayload) =>
     request<{ success: boolean; message: string; booking: Booking; assignedRoomNumber: string }>(
       `${BASE}/bookings/hotel-bookings`,
       { method: "POST", body }
@@ -440,4 +456,318 @@ export const StyleApi = {
     request<{ success: boolean; requests?: unknown[]; serviceRequests?: unknown[] }>(
       `${BASE}/style/service-requests/user`
     ),
+};
+
+// ---------- KINGS (short-video feed) ----------
+function kingsParams(q: Record<string, unknown> = {}): string {
+  const p = new URLSearchParams();
+  Object.entries(q).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
+  });
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+export interface KingsFeedQuery {
+  type?: string;
+  cursor?: string | null;
+  limit?: number;
+  city?: string;
+  locality?: string;
+  lat?: number;
+  lng?: number;
+}
+
+export interface KingsSearchQuery {
+  q?: string;
+  category?: string;
+  city?: string;
+  locality?: string;
+  hashtag?: string;
+  propertyType?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  sort?: string;
+  cursor?: string | null;
+  limit?: number;
+}
+
+/** Body for POST /kings (create own KINGS). */
+export interface KingsCreateBody {
+  videoUrl: string;
+  thumbnailUrl?: string;
+  caption: string;
+  category: string;
+  hashtags: string[];
+  duration: number;
+  city?: string;
+  locality?: string;
+  latitude?: number;
+  longitude?: number;
+  visibility: string;
+  status?: "draft";
+  subcategory?: string;
+  ctaType?: string;
+  linkedListingId?: string | number;
+  linkedListingType?: "Property" | "Stay" | "StyleExpert";
+}
+
+export interface KingsUploadResult {
+  videoUrl: string;
+  thumbnailUrl?: string;
+  duration?: number;
+  bytes?: number;
+}
+
+export const KingsApi = {
+  // ----- Feed & discovery -----
+  feed: (q?: KingsFeedQuery) =>
+    request<KingsFeedResponse>(`${BASE}/kings/feed${kingsParams({ ...q, cursor: q?.cursor ?? undefined })}`),
+
+  search: (q?: KingsSearchQuery) =>
+    request<KingsFeedResponse & { count?: number }>(
+      `${BASE}/kings/search${kingsParams({ ...q, cursor: q?.cursor ?? undefined })}`
+    ),
+
+  searchSuggestions: () => request<KingsSearchSuggestions>(`${BASE}/kings/search/suggestions`),
+
+  /** Track a CTA press — call BEFORE navigating (partner analytics). */
+  ctaClick: (id: string, action: string) =>
+    request<{ success: boolean; action: string; counts?: Record<string, number> }>(
+      `${BASE}/kings/${id}/cta-click`,
+      { method: "POST", body: { action } }
+    ),
+
+  // ----- Video lifecycle -----
+  get: (id: string) => request<{ video: KingsVideo }>(`${BASE}/kings/${id}`),
+
+  create: (body: KingsCreateBody) =>
+    request<{ success: boolean; video: KingsVideo }>(`${BASE}/kings`, { method: "POST", body }),
+
+  update: (id: string, body: Record<string, unknown>) =>
+    request<{ success: boolean; video?: KingsVideo }>(`${BASE}/kings/${id}`, { method: "PATCH", body }),
+
+  remove: (id: string) => request<{ success: boolean }>(`${BASE}/kings/${id}`, { method: "DELETE" }),
+
+  /** Debounce client-side (≥30 s apart per video). */
+  view: (id: string, body: { watchDuration: number; completed: boolean }) =>
+    request<{ success: boolean }>(`${BASE}/kings/${id}/view`, { method: "POST", body }),
+
+  mine: (status?: string, cursor?: string | null) =>
+    request<KingsVideoListResponse>(
+      `${BASE}/kings/mine${kingsParams({ status, cursor: cursor ?? undefined })}`
+    ),
+
+  saved: (cursor?: string | null) =>
+    request<KingsVideoListResponse>(`${BASE}/kings/saved${kingsParams({ cursor: cursor ?? undefined })}`),
+
+  /**
+   * Multipart upload (field `video`, ≤50 MB) via XMLHttpRequest so we get
+   * progress events + cancellation. Returns the CDN URLs for POST /kings.
+   * `opts.thumbnailUri` attaches an optional custom thumbnail (field `thumbnail`).
+   */
+  uploadVideo: (
+    asset: { uri: string; name?: string; type?: string; duration?: number },
+    opts: { onProgress?: (percent: number) => void; signal?: AbortSignal; thumbnailUri?: string } = {}
+  ): Promise<KingsUploadResult> =>
+    new Promise<KingsUploadResult>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${BASE}/kings/upload`);
+      xhr.setRequestHeader("Accept", "application/json");
+      const token = getToken();
+      if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+      xhr.upload.onprogress = e => {
+        if (e.lengthComputable && opts.onProgress && e.total > 0) {
+          opts.onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
+        }
+      };
+      xhr.onload = () => {
+        let data: unknown = null;
+        try {
+          data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+        } catch {
+          data = null;
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve((data || {}) as KingsUploadResult);
+        } else {
+          const errData = (data || {}) as { message?: string; error?: string };
+          reject(
+            new ApiError(
+              errData.message || errData.error || `Upload failed (${xhr.status})`,
+              xhr.status,
+              data
+            )
+          );
+        }
+      };
+      xhr.onerror = () =>
+        reject(
+          new ApiError(
+            "Could not reach the King of Properties server. Check your internet and retry.",
+            0,
+            null,
+            true
+          )
+        );
+      xhr.onabort = () => reject(new ApiError("Upload cancelled.", 0));
+
+      if (opts.signal) {
+        if (opts.signal.aborted) {
+          reject(new ApiError("Upload cancelled.", 0));
+          return;
+        }
+        opts.signal.addEventListener("abort", () => xhr.abort(), { once: true });
+      }
+
+      const form = new FormData();
+      form.append("video", {
+        uri: asset.uri,
+        name: asset.name || "kings-video.mp4",
+        type: asset.type || "video/mp4",
+      } as unknown as Blob);
+      if (opts.thumbnailUri) {
+        form.append("thumbnail", {
+          uri: opts.thumbnailUri,
+          name: "kings-thumbnail.jpg",
+          type: "image/jpeg",
+        } as unknown as Blob);
+      }
+      if (typeof asset.duration === "number" && isFinite(asset.duration)) {
+        form.append("duration", String(Math.round(asset.duration)));
+      }
+      xhr.send(form);
+    }),
+
+  // ----- Interactions -----
+  like: (id: string) =>
+    request<{ liked: boolean; likes: number }>(`${BASE}/kings/${id}/like`, { method: "POST" }),
+  unlike: (id: string) =>
+    request<{ liked: boolean; likes: number }>(`${BASE}/kings/${id}/like`, { method: "DELETE" }),
+
+  comments: (id: string, cursor?: string | null) =>
+    request<{ comments: KingsComment[]; nextCursor?: string | null; hasMore?: boolean; total?: number }>(
+      `${BASE}/kings/${id}/comments${kingsParams({ cursor: cursor ?? undefined })}`
+    ),
+
+  addComment: (id: string, body: { text: string; parentCommentId?: string }) =>
+    request<{ success: boolean; comment: KingsComment }>(`${BASE}/kings/${id}/comments`, {
+      method: "POST",
+      body,
+    }),
+
+  editComment: (commentId: string, text: string) =>
+    request<{ success: boolean; comment?: KingsComment }>(`${BASE}/kings/comments/${commentId}`, {
+      method: "PATCH",
+      body: { text },
+    }),
+
+  deleteComment: (commentId: string) =>
+    request<{ success: boolean }>(`${BASE}/kings/comments/${commentId}`, { method: "DELETE" }),
+
+  likeComment: (commentId: string) =>
+    request<{ liked: boolean; likes: number }>(`${BASE}/kings/comments/${commentId}/like`, {
+      method: "POST",
+    }),
+  unlikeComment: (commentId: string) =>
+    request<{ liked: boolean; likes: number }>(`${BASE}/kings/comments/${commentId}/like`, {
+      method: "DELETE",
+    }),
+
+  save: (id: string) =>
+    request<{ saved: boolean; saves: number }>(`${BASE}/kings/${id}/save`, { method: "POST" }),
+  unsave: (id: string) =>
+    request<{ saved: boolean; saves: number }>(`${BASE}/kings/${id}/save`, { method: "DELETE" }),
+
+  /** Returns `link` for Share.share(). */
+  share: (id: string, shareType: "native" | "copy" | "chat" | "whatsapp" = "native") =>
+    request<{ link: string; shares: number }>(`${BASE}/kings/${id}/share`, {
+      method: "POST",
+      body: { shareType },
+    }),
+
+  report: (id: string, body: { reason: string; description?: string }) =>
+    request<{ success: boolean }>(`${BASE}/kings/${id}/report`, { method: "POST", body }),
+
+  enquiry: (
+    id: string,
+    body: { name: string; email: string; phone: string; message: string }
+  ) =>
+    request<{ success: boolean; kind: string; message: string; inquiryId?: string; status?: string }>(
+      `${BASE}/kings/${id}/enquiry`,
+      { method: "POST", body }
+    ),
+
+  bookingInfo: (id: string, date?: string) =>
+    request<{
+      videoId: string;
+      listing: { id: string | number; title?: string; price?: number; priceLabel?: string; status?: string };
+      availabilityEndpoints?: { roomTypes?: string; availability?: string };
+      availableCtas?: string[];
+    }>(`${BASE}/kings/${id}/booking-info${kingsParams({ date })}`),
+
+  // ----- Creators & social graph -----
+  profile: (userId: string) => request<{ profile: KingsProfile }>(`${BASE}/kings/users/${userId}/profile`),
+
+  userVideos: (userId: string, opts: { tab?: "kings" | "liked" | "saved"; cursor?: string | null } = {}) =>
+    request<KingsVideoListResponse>(
+      `${BASE}/kings/users/${userId}/videos${kingsParams({ tab: opts.tab, cursor: opts.cursor ?? undefined })}`
+    ),
+
+  follow: (userId: string) =>
+    request<{ following: boolean; followers: number }>(`${BASE}/kings/users/${userId}/follow`, {
+      method: "POST",
+    }),
+  unfollow: (userId: string) =>
+    request<{ following: boolean; followers: number }>(`${BASE}/kings/users/${userId}/follow`, {
+      method: "DELETE",
+    }),
+
+  block: (userId: string) =>
+    request<{ success: boolean }>(`${BASE}/kings/users/${userId}/block`, { method: "POST" }),
+  unblock: (userId: string) =>
+    request<{ success: boolean }>(`${BASE}/kings/users/${userId}/block`, { method: "DELETE" }),
+
+  // ----- Chat -----
+  conversations: (cursor?: string | null) =>
+    request<KingsConversationsResponse>(
+      `${BASE}/kings/conversations${kingsParams({ cursor: cursor ?? undefined })}`
+    ),
+
+  conversationUnread: () => request<{ unread: number }>(`${BASE}/kings/conversations/unread`),
+
+  /** get-or-create → `{ conversation, id }` (403 when blocked). */
+  createConversation: (peerId: string, peerRole?: string) =>
+    request<{ success: boolean; conversation: KingsConversation; id: string }>(
+      `${BASE}/kings/conversations`,
+      { method: "POST", body: { peerId, peerRole } }
+    ),
+
+  messages: (conversationId: string, cursor?: string | null) =>
+    request<{ messages: KingsMessage[]; nextCursor?: string | null; hasMore?: boolean }>(
+      `${BASE}/kings/conversations/${conversationId}/messages${kingsParams({ cursor: cursor ?? undefined })}`
+    ),
+
+  sendMessage: (
+    conversationId: string,
+    body:
+      | { text: string }
+      | { messageType: "video"; sharedVideoId: string }
+      | { messageType: "listing"; sharedListingId: string | number; sharedListingType: string }
+  ) =>
+    request<{ success: boolean; message: KingsMessage }>(
+      `${BASE}/kings/conversations/${conversationId}/messages`,
+      { method: "POST", body }
+    ),
+
+  typing: (conversationId: string) =>
+    request<{ success: boolean }>(`${BASE}/kings/conversations/${conversationId}/typing`, {
+      method: "POST",
+    }),
+
+  deleteConversation: (conversationId: string) =>
+    request<{ success: boolean }>(`${BASE}/kings/conversations/${conversationId}`, {
+      method: "DELETE",
+    }),
 };

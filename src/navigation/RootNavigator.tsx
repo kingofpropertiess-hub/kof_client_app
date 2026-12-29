@@ -30,6 +30,13 @@ import { ExpertsScreen } from "../screens/misc/ExpertsScreen";
 import { ExpertDetailScreen } from "../screens/detail/ExpertDetailScreen";
 import { AiChatScreen } from "../screens/misc/AiChatScreen";
 import { PrivacyPolicyScreen } from "../screens/misc/PrivacyPolicyScreen";
+import { KingsFeedScreen } from "../screens/kings/KingsFeedScreen";
+import { KingsSearchScreen } from "../screens/kings/KingsSearchScreen";
+import { KingsProfileScreen } from "../screens/kings/KingsProfileScreen";
+import { KingsUploadScreen } from "../screens/kings/KingsUploadScreen";
+import { KingsMyKingsScreen } from "../screens/kings/KingsMyKingsScreen";
+import { KingsChatListScreen } from "../screens/kings/KingsChatListScreen";
+import { KingsChatScreen } from "../screens/kings/KingsChatScreen";
 
 import type { AuthStackParamList, TabParamList, MainStackParamList } from "./types";
 
@@ -51,6 +58,9 @@ function MainTabs() {
         initialParams={{ purpose: "to-let", lockedPurpose: true }}
       />
       <Tabs.Screen name="Profile" component={ProfileScreen} />
+
+      {/* KINGS — TikTok-style full-screen property video feed */}
+      <Tabs.Screen name="Kings" component={KingsFeedScreen} />
 
       {/* Reachable from Home / cards, but not shown in the footer */}
       <Tabs.Screen name="Explore" component={ExploreScreen} />
@@ -149,6 +159,13 @@ export function RootNavigator() {
               options={{ animation: "slide_from_right" }}
             />
             <Stack.Screen name="AiChat" component={AiChatScreen} options={{ animation: "slide_from_bottom" }} />
+            {/* KINGS — search, creator profile, upload & chat */}
+            <Stack.Screen name="KingsSearch" component={KingsSearchScreen} options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="KingsProfile" component={KingsProfileScreen} options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="KingsUpload" component={KingsUploadScreen} options={{ animation: "slide_from_bottom" }} />
+            <Stack.Screen name="KingsMyKings" component={KingsMyKingsScreen} options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="KingsChatList" component={KingsChatListScreen} options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="KingsChat" component={KingsChatScreen} options={{ animation: "slide_from_right" }} />
             {/* Guests can sign in without leaving the app, then land back where they were. */}
             <Stack.Screen name="Login" component={LoginScreen} options={{ presentation: "modal" }} />
             <Stack.Screen name="Register" component={RegisterScreen} options={{ presentation: "modal" }} />

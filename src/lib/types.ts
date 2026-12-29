@@ -231,3 +231,183 @@ export interface StyleExpert {
   image1?: string;
   price?: number;
 }
+
+// ---------- KINGS (short-video feed) ----------
+
+/** Feed tab → `type` query param on GET /kings/feed. */
+export type KingsFeedType =
+  | "foryou"
+  | "following"
+  | "nearby"
+  | "trending"
+  | "sale"
+  | "hotels_villas"
+  | "rental"
+  | "pg_rooms"
+  | "style";
+
+/** Upload categories (server-enforced CTA rules per category). */
+export type KingsCategory = "sale" | "hotels_villas" | "rental" | "pg_rooms" | "style";
+
+export type KingsVisibility = "public" | "followers" | "private";
+
+/** draft | processing | published | under_review | rejected | removed */
+export type KingsModerationStatus =
+  | "draft"
+  | "processing"
+  | "published"
+  | "under_review"
+  | "rejected"
+  | "removed";
+
+export interface KingsCreator {
+  id: string;
+  role: string;
+  name: string;
+  username?: string;
+  avatar?: string | null;
+  verified?: boolean;
+}
+
+/** Display-only snapshot — live price/availability always come from the detail endpoints. */
+export interface KingsListing {
+  id: string | number;
+  type: string; // "Property" | "Stay" | "StyleExpert"
+  title?: string;
+  price?: number;
+  priceLabel?: string;
+  image?: string | null;
+  city?: string;
+  address?: string;
+  status?: string;
+  bookingEnabled?: boolean;
+}
+
+export interface KingsCounts {
+  views?: number;
+  uniqueViews?: number;
+  likes?: number;
+  comments?: number;
+  shares?: number;
+  saves?: number;
+  ctaClicks?: number;
+  bookNowClicks?: number;
+  enquiries?: number;
+  bookings?: number;
+}
+
+export interface KingsVideo {
+  id: string;
+  creator: KingsCreator;
+  listing?: KingsListing | null;
+  category?: string;
+  subcategory?: string;
+  videoUrl: string;
+  thumbnailUrl?: string | null;
+  caption?: string;
+  hashtags?: string[];
+  duration?: number;
+  city?: string;
+  locality?: string;
+  visibility?: string;
+  moderationStatus?: string;
+  ctaType?: string | null;
+  allowBookingCta?: boolean;
+  counts?: KingsCounts;
+  isOwner?: boolean;
+  viewer?: { liked?: boolean; saved?: boolean; following?: boolean };
+  createdAt?: string;
+  /** Detail endpoint only — live listing data. */
+  liveListing?: KingsListing | null;
+  /** Detail endpoint only. */
+  availableCtas?: string[];
+}
+
+export interface KingsFeedResponse {
+  videos: KingsVideo[];
+  nextCursor?: string | null;
+  hasMore?: boolean;
+  type?: string;
+}
+
+export interface KingsComment {
+  id: string;
+  userId: string;
+  userName?: string;
+  userAvatar?: string | null;
+  text: string;
+  parentCommentId?: string | null;
+  likes?: number;
+  repliesCount?: number;
+  isMine?: boolean;
+  liked?: boolean;
+  replies?: KingsComment[];
+  createdAt?: string;
+}
+
+export interface KingsProfile {
+  id: string;
+  role?: string;
+  name: string;
+  username?: string;
+  bio?: string;
+  location?: string;
+  avatar?: string | null;
+  verified?: boolean;
+  isSelf?: boolean;
+  isFollowing?: boolean;
+  isBlockedByMe?: boolean;
+  counts?: { videos?: number; followers?: number; following?: number; totalLikes?: number };
+}
+
+export interface KingsConversation {
+  id: string;
+  peer: { id: string; role?: string; name: string; avatar?: string | null };
+  lastMessageAt?: string;
+  lastMessagePreview?: string;
+  lastMessageType?: string;
+  unreadCount?: number;
+  typing?: boolean;
+}
+
+export interface KingsConversationsResponse {
+  conversations: KingsConversation[];
+  nextCursor?: string | null;
+  hasMore?: boolean;
+  totalUnread?: number;
+}
+
+export interface KingsSharedVideo {
+  id: string;
+  thumbnailUrl?: string | null;
+  caption?: string;
+  creatorName?: string;
+  category?: string;
+  listingTitle?: string;
+  moderationStatus?: string;
+}
+
+export interface KingsMessage {
+  id: string;
+  senderId: string;
+  isMine: boolean;
+  messageType?: string;
+  text?: string;
+  sharedVideo?: KingsSharedVideo | null;
+  sharedListingId?: string | number;
+  sharedListingType?: string;
+  readAt?: string | null;
+  createdAt?: string;
+}
+
+export interface KingsSearchSuggestions {
+  recent?: string[];
+  trending?: string[];
+  categories?: { key: string; label: string }[];
+}
+
+export interface KingsVideoListResponse {
+  videos: KingsVideo[];
+  nextCursor?: string | null;
+  hasMore?: boolean;
+}
