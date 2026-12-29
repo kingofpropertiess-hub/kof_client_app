@@ -71,6 +71,7 @@ export function KingsFeedScreen() {
   videosRef.current = videos;
   const activeRef = useRef(0);
   const listRef = useRef<FlatList<KingsVideo>>(null);
+  const reqIdRef = useRef(0);
 
   const focusIdRef = useRef<string | null>(routeFocusId);
   const consumedFocusRef = useRef(false);
@@ -108,12 +109,14 @@ export function KingsFeedScreen() {
 
   // ----- feed loading -----
   const load = useCallback(async (mode: "reset" | "more") => {
+    const reqId = ++reqIdRef.current;
     const st = stateRef.current;
     if (mode === "more") {
       if (st.loading || st.loadingMore || !st.hasMore || !st.cursor) return;
       setLoadingMore(true);
     } else {
-      if (st.loading) return;
+      // Always allow a fresh reset (tab switch / pull-to-refresh / focus pin).
+      // stateRef.current.loading starts true on first mount and must not block it.
       setLoading(true);
       setError(null);
     }
@@ -131,6 +134,7 @@ export function KingsFeedScreen() {
         }
       }
       const res = await KingsApi.feed({ type: st.type, cursor: mode === "more" ? st.cursor : null });
+      if (reqId !== reqIdRef.current) return; // a newer tab switch won
       const page = res.videos || [];
       if (mode === "more") {
         setVideos(prev => [...prev, ...page.filter(v => !prev.some(p => p.id === v.id))]);
@@ -149,8 +153,10 @@ export function KingsFeedScreen() {
       setCursor(res.nextCursor ?? null);
       setHasMore(!!res.hasMore && !!res.nextCursor);
     } catch (e) {
+      if (reqId !== reqIdRef.current) return;
       if (mode === "reset") setError(e instanceof Error ? e.message : "Couldn't load KINGS videos.");
     } finally {
+      if (reqId !== reqIdRef.current) return;
       setLoading(false);
       setLoadingMore(false);
       setRefreshing(false);
