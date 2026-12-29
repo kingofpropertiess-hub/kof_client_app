@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  PermissionsAndroid,
   Platform,
   Pressable,
   ScrollView,
@@ -86,7 +87,32 @@ export function KingsUploadScreen() {
     return true;
   };
 
+  /** react-native-image-picker v8 no longer requests runtime permissions itself. */
+  const ensureCameraPermissions = async (): Promise<boolean> => {
+    if (Platform.OS !== "android") return true;
+    try {
+      const grants = await PermissionsAndroid.requestMultiple([
+        PermissionsAndroid.PERMISSIONS.CAMERA,
+        PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+      ]);
+      const ok =
+        grants[PermissionsAndroid.PERMISSIONS.CAMERA] === PermissionsAndroid.RESULTS.GRANTED &&
+        grants[PermissionsAndroid.PERMISSIONS.RECORD_AUDIO] === PermissionsAndroid.RESULTS.GRANTED;
+      if (!ok) {
+        Alert.alert(
+          "Permissions needed",
+          "Camera and microphone access are required to record KINGS videos. Please enable them in Android settings."
+        );
+      }
+      return ok;
+    } catch (e) {
+      Alert.alert("Permissions needed", e instanceof Error ? e.message : "Could not request camera access.");
+      return false;
+    }
+  };
+
   const pickVideo = async (source: "library" | "camera") => {
+    if (source === "camera" && !(await ensureCameraPermissions())) return;
     const options = {
       mediaType: "video" as const,
       videoQuality: "high" as const,
