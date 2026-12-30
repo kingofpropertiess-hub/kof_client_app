@@ -7,7 +7,7 @@ import { fonts, useTheme } from "../theme/ThemeProvider";
 
 /**
  * Premium footer navigation dock:
- * Home · Style · KINGS · To-Let (raised primary FAB) · Bookings · AI · Profile
+ * Home · Search · KINGS · Style · To-Let (raised primary FAB) · Bookings · AI · Profile
  */
 
 type IconName = string;
@@ -24,8 +24,9 @@ const ITEMS: Item[] = [
   { route: "Style", label: "Style", icon: "color-palette-outline", activeIcon: "color-palette" },
   { route: "Bookings", label: "Bookings", icon: "calendar-outline", activeIcon: "calendar" },
   { route: "Profile", label: "Profile", icon: "person-outline", activeIcon: "person" },
-  // Rendered between Style and the center FAB (see JSX below).
+  // Rendered between Home and the center FAB (see JSX below).
   { route: "Kings", label: "KINGS", icon: "play-circle-outline", activeIcon: "play-circle" },
+  { route: "Search", label: "Search", icon: "search-outline", activeIcon: "search" },
 ];
 
 /** Routes that belong to the Home discovery flow. */
@@ -99,8 +100,9 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
     >
       <View style={styles.row}>
         {renderItem(ITEMS[0])}
-        {renderItem(ITEMS[1])}
+        {renderItem(ITEMS[5])}
         {renderItem(ITEMS[4])}
+        {renderItem(ITEMS[1])}
 
         {/* Center raised To-Let action */}
         <Pressable
@@ -175,7 +177,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     height: 56,
-    paddingHorizontal: 6,
+    paddingHorizontal: 2,
     overflow: "visible",
     alignItems: "center",
   },
@@ -186,7 +188,7 @@ const styles = StyleSheet.create({
     overflow: "visible",
   },
   iconPill: {
-    width: 44,
+    width: 38,
     height: 30,
     borderRadius: 15,
     alignItems: "center",
@@ -194,7 +196,7 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   label: {
-    fontSize: 10.5,
+    fontSize: 10,
     lineHeight: 13,
     fontFamily: fonts.medium,
     fontWeight: "600",

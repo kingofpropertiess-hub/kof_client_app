@@ -18,6 +18,8 @@ declare global {
       Notifications: undefined;
       MyInquiries: undefined;
       EditProfile: undefined;
+      AccountSettings: undefined;
+      KingsPeopleList: { userId: string; mode: "followers" | "following" };
       Experts: undefined;
       AiChat: { seedMessage?: string } | undefined;
       KingsSearch: { hashtag?: string; q?: string } | undefined;
@@ -37,6 +39,7 @@ declare global {
       ToLet: { purpose?: string; lockedPurpose?: boolean } | undefined;
       Profile: undefined;
       Kings: { type?: string; focusVideoId?: string } | undefined;
+      Search: undefined;
       Explore: { search?: string; purpose?: string; category?: string; lockedPurpose?: boolean } | undefined;
       Stays: undefined;
       Bookings: undefined;

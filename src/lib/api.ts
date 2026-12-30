@@ -19,6 +19,8 @@ import type {
   KingsSearchSuggestions,
   KingsVideo,
   KingsVideoListResponse,
+  KingsPeopleSearchResponse,
+  KingsPeopleListResponse,
 } from "./types";
 
 // Re-export for consumers
@@ -709,6 +711,22 @@ export const KingsApi = {
 
   // ----- Creators & social graph -----
   profile: (userId: string) => request<{ profile: KingsProfile }>(`${BASE}/kings/users/${userId}/profile`),
+
+  /** Search people/creators to follow (empty q = suggested creators). */
+  searchUsers: (q?: string, cursor?: string | null) =>
+    request<KingsPeopleSearchResponse>(
+      `${BASE}/kings/users/search${kingsParams({ q: q?.trim() || undefined, cursor: cursor ?? undefined })}`
+    ),
+
+  followers: (userId: string, cursor?: string | null) =>
+    request<KingsPeopleListResponse>(
+      `${BASE}/kings/users/${userId}/followers${kingsParams({ cursor: cursor ?? undefined })}`
+    ),
+
+  following: (userId: string, cursor?: string | null) =>
+    request<KingsPeopleListResponse>(
+      `${BASE}/kings/users/${userId}/following${kingsParams({ cursor: cursor ?? undefined })}`
+    ),
 
   userVideos: (userId: string, opts: { tab?: "kings" | "liked" | "saved"; cursor?: string | null } = {}) =>
     request<KingsVideoListResponse>(

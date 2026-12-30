@@ -411,3 +411,30 @@ export interface KingsVideoListResponse {
   nextCursor?: string | null;
   hasMore?: boolean;
 }
+
+/** Person returned by GET /kings/users/search and follow lists. */
+export interface KingsPerson {
+  id: string;
+  role?: string;
+  name: string;
+  username?: string;
+  bio?: string;
+  location?: string;
+  avatar?: string | null;
+  verified?: boolean;
+  isSelf?: boolean;
+  isFollowing?: boolean;
+  counts?: { followers?: number; videos?: number };
+}
+
+export interface KingsPeopleSearchResponse {
+  users: KingsPerson[];
+  nextCursor?: string | null;
+  hasMore?: boolean;
+}
+
+export interface KingsPeopleListResponse {
+  people: KingsPerson[];
+  nextCursor?: string | null;
+  hasMore?: boolean;
+}

@@ -20,6 +20,8 @@ export type TabParamList = {
   Profile: undefined;
   /** KINGS short-video feed. `focusVideoId` opens the feed scrolled to one video. */
   Kings: { type?: string; focusVideoId?: string } | undefined;
+  /** Instagram-style people & KINGS video search tab. */
+  Search: undefined;
   /** Hidden from the footer bar, still reachable from Home / cards. */
   Explore: { search?: string; purpose?: string; category?: string; lockedPurpose?: boolean } | undefined;
   Stays: undefined;
@@ -38,6 +40,8 @@ export type MainStackParamList = {
   Notifications: undefined;
   MyInquiries: undefined;
   EditProfile: undefined;
+  AccountSettings: undefined;
+  KingsPeopleList: { userId: string; mode: "followers" | "following" };
   Experts: undefined;
   /** Style expert profile (web: /style/:id). */
   ExpertDetail: { id: string };

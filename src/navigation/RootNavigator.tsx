@@ -37,6 +37,9 @@ import { KingsUploadScreen } from "../screens/kings/KingsUploadScreen";
 import { KingsMyKingsScreen } from "../screens/kings/KingsMyKingsScreen";
 import { KingsChatListScreen } from "../screens/kings/KingsChatListScreen";
 import { KingsChatScreen } from "../screens/kings/KingsChatScreen";
+import { KingsPeopleListScreen } from "../screens/kings/KingsPeopleListScreen";
+import { SearchScreen } from "../screens/tabs/SearchScreen";
+import { AccountSettingsScreen } from "../screens/account/AccountSettingsScreen";
 
 import type { AuthStackParamList, TabParamList, MainStackParamList } from "./types";
 
@@ -61,6 +64,7 @@ function MainTabs() {
 
       {/* KINGS — TikTok-style full-screen property video feed */}
       <Tabs.Screen name="Kings" component={KingsFeedScreen} />
+      <Tabs.Screen name="Search" component={SearchScreen} />
 
       {/* Reachable from Home / cards, but not shown in the footer */}
       <Tabs.Screen name="Explore" component={ExploreScreen} />
@@ -166,6 +170,8 @@ export function RootNavigator() {
             <Stack.Screen name="KingsMyKings" component={KingsMyKingsScreen} options={{ animation: "slide_from_right" }} />
             <Stack.Screen name="KingsChatList" component={KingsChatListScreen} options={{ animation: "slide_from_right" }} />
             <Stack.Screen name="KingsChat" component={KingsChatScreen} options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="KingsPeopleList" component={KingsPeopleListScreen} options={{ animation: "slide_from_right" }} />
+            <Stack.Screen name="AccountSettings" component={AccountSettingsScreen} options={{ animation: "slide_from_right" }} />
             {/* Guests can sign in without leaving the app, then land back where they were. */}
             <Stack.Screen name="Login" component={LoginScreen} options={{ presentation: "modal" }} />
             <Stack.Screen name="Register" component={RegisterScreen} options={{ presentation: "modal" }} />
