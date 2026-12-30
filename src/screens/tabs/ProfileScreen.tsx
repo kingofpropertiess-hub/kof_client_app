@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Alert,
   FlatList,
   Image,
   Pressable,
@@ -15,19 +16,40 @@ import Ionicons from "react-native-vector-icons/Ionicons";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useAuth } from "../../auth/AuthProvider";
 import { useProfilePhoto } from "../../auth/useProfilePhoto";
-import { BookingApi, KingsApi } from "../../lib/api";
+import { BookingApi, KingsApi, StyleApi } from "../../lib/api";
 import type { Booking, KingsProfile, KingsVideo } from "../../lib/types";
 import { compactCount } from "../../utils/kings";
 import { bookingStatusMeta, formatAmount, formatDatePretty, initialsOf } from "../../utils/format";
 import { Button } from "../../components/ui/Button";
+import { DropdownSelect, type DropdownOption } from "../../components/ui/DropdownSelect";
 import { StateView } from "../../components/ui/StateView";
 import { SmartImage } from "../../components/ui/SmartImage";
 
-type GridTab = "kings" | "liked" | "saved" | "bookings";
+type GridTab = "kings" | "saved" | "bookings";
+type BookingCategory = "all" | "stays" | "rentals" | "style";
+type BookingStatus = "All" | "Confirmed" | "Pending" | "Completed" | "Cancelled";
+
+interface BookingRow {
+  id: string;
+  category: Exclude<BookingCategory, "all">;
+  status: BookingStatus;
+  title: string;
+  subtitle: string;
+  amountLabel: string;
+  raw: any;
+}
+
+function normalizeBookingStatus(status?: string | null): BookingStatus {
+  const s = String(status || "").toLowerCase();
+  if (s === "confirmed" || s === "contacted" || s === "accepted" || s === "paid") return "Confirmed";
+  if (s === "completed") return "Completed";
+  if (s === "cancelled" || s === "rejected" || s === "refunded") return "Cancelled";
+  return "Pending";
+}
 
 /**
  * Instagram-style profile for the signed-in customer:
- * KINGS grid + Followers / Following counts, with all account/property
+ * KINGS grid + Followers / Likes / Following counts, with all account/property
  * settings moved to the gear icon → AccountSettings.
  */
 export function ProfileScreen() {
@@ -48,9 +70,11 @@ export function ProfileScreen() {
   const [videosLoading, setVideosLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
 
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [bookingsLoading, setBookingsLoading] = useState(false);
   const [bookingsError, setBookingsError] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<BookingCategory>("all");
+  const [statusFilter, setStatusFilter] = useState<BookingStatus>("All");
 
   const userId = !guestMode && user?._id ? String(user._id) : "";
 
@@ -106,16 +130,45 @@ export function ProfileScreen() {
     let alive = true;
     setBookingsLoading(true);
     setBookingsError(null);
-    BookingApi.list()
-      .then((res) => {
-        if (alive) setBookings(Array.isArray(res?.bookings) ? res.bookings : []);
-      })
-      .catch((e: unknown) => {
+    (async () => {
+      try {
+        const [bRes, sRes] = await Promise.allSettled([BookingApi.list(), StyleApi.myServiceRequests()]);
+        const rows: BookingRow[] = [];
+        if (bRes.status === "fulfilled" && Array.isArray(bRes.value?.bookings)) {
+          for (const b of bRes.value.bookings as Booking[]) {
+            rows.push({
+              id: String(b._id || b.id),
+              category: b.stayId ? "stays" : "rentals",
+              status: normalizeBookingStatus(b.bookingStatus || b.paymentStatus),
+              title: b.propertyTitle || "Booking",
+              subtitle: `${formatDatePretty(b.bookingDate || b.checkIn)}${b.slotLabel ? ` · ${b.slotLabel}` : ""}`,
+              amountLabel: formatAmount(b.amount),
+              raw: b,
+            });
+          }
+        }
+        if (sRes.status === "fulfilled") {
+          const reqs = sRes.value?.requests || sRes.value?.serviceRequests || [];
+          for (const r of (Array.isArray(reqs) ? reqs : []) as any[]) {
+            if (!r || typeof r !== "object") continue;
+            rows.push({
+              id: String(r._id || r.id),
+              category: "style",
+              status: normalizeBookingStatus(r.status),
+              title: [r.requestedService, r.professionalName].filter(Boolean).join(" · ") || "Style consultation",
+              subtitle: `${formatDatePretty(r.preferredDate)}${r.category ? ` · ${r.category}` : ""}`,
+              amountLabel: r.budget ? String(r.budget) : "",
+              raw: r,
+            });
+          }
+        }
+        if (alive) setBookings(rows);
+      } catch (e: unknown) {
         if (alive) setBookingsError(e instanceof Error ? e.message : "Couldn't load bookings.");
-      })
-      .finally(() => {
+      } finally {
         if (alive) setBookingsLoading(false);
-      });
+      }
+    })();
     return () => {
       alive = false;
     };
@@ -166,26 +219,44 @@ export function ProfileScreen() {
     );
   };
 
-  const renderBookingCard = ({ item }: { item: Booking }) => {
-    const meta = bookingStatusMeta(item.bookingStatus || item.paymentStatus);
+  const renderBookingCard = ({ item }: { item: BookingRow }) => {
+    const meta = bookingStatusMeta(item.status);
+    const icon = item.category === "stays" ? "bed-outline" : item.category === "style" ? "color-palette-outline" : "home-outline";
+    const onPress = () => {
+      if (item.category === "style") {
+        Alert.alert(
+          item.title,
+          [
+            `Professional: ${item.raw.professionalName || "—"}`,
+            `Date: ${item.raw.preferredDate || "—"}`,
+            `Budget: ${item.raw.budget || "—"}`,
+            `Status: ${item.status}`,
+          ].join("\n"),
+          [{ text: "OK" }]
+        );
+      } else {
+        nav.navigate("BookingDetail", { id: item.id });
+      }
+    };
     return (
       <Pressable
-        onPress={() => nav.navigate("BookingDetail", { id: String(item._id || item.id) })}
+        onPress={onPress}
         style={[styles.bookingCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
       >
         <View style={[styles.bookingIcon, { backgroundColor: colors.chipBg }]}>
-          <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+          <Ionicons name={icon as never} size={20} color={colors.primary} />
         </View>
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={[styles.bookingTitle, { color: colors.text }]} numberOfLines={1}>
-            {item.propertyTitle || "Booking"}
+            {item.title}
           </Text>
           <Text style={[styles.bookingSub, { color: colors.textMuted }]} numberOfLines={1}>
-            {formatDatePretty(item.bookingDate || item.checkIn)}
-            {item.slotLabel ? ` · ${item.slotLabel}` : ""}
+            {item.subtitle}
           </Text>
           <View style={styles.bookingMetaRow}>
-            <Text style={[styles.bookingAmount, { color: colors.text }]}>{formatAmount(item.amount)}</Text>
+            {item.amountLabel ? (
+              <Text style={[styles.bookingAmount, { color: colors.text }]}>{item.amountLabel}</Text>
+            ) : null}
             <View style={[styles.statusPill, { backgroundColor: meta.bg }]}>
               <Text style={[styles.statusText, { color: meta.color }]}>{meta.label}</Text>
             </View>
@@ -203,7 +274,31 @@ export function ProfileScreen() {
     ? videos
     : Array.from({ length: 9 }, (_, i) => ({ id: `__ph_${i}`, placeholder: true as const }));
   const isBookingsTab = tab === "bookings";
-  const rows: (KingsVideo | { id: string; placeholder: true } | Booking)[] = isBookingsTab ? bookings : displayGrid;
+  const shownBookings = bookings.filter(
+    (b) =>
+      (categoryFilter === "all" || b.category === categoryFilter) &&
+      (statusFilter === "All" || b.status === statusFilter)
+  );
+  const catCount = (key: BookingCategory) =>
+    bookings.filter((b) => key === "all" || b.category === key).length;
+  const statusCount = (s: BookingStatus) =>
+    bookings.filter((b) => (categoryFilter === "all" || b.category === categoryFilter) && b.status === s).length;
+
+  const categoryOptions: DropdownOption<BookingCategory>[] = [
+    { key: "all", label: "All bookings", count: bookings.length },
+    { key: "stays", label: "Hotels & Villas", count: catCount("stays") },
+    { key: "rentals", label: "To-Let / PG / Apartments", count: catCount("rentals") },
+    { key: "style", label: "Style & Interior Designers", count: catCount("style") },
+  ];
+  const statusOptions: DropdownOption<BookingStatus>[] = [
+    { key: "All", label: "All status" },
+    { key: "Confirmed", label: "Confirmed", count: statusCount("Confirmed") },
+    { key: "Pending", label: "Pending", count: statusCount("Pending") },
+    { key: "Completed", label: "Completed", count: statusCount("Completed") },
+    { key: "Cancelled", label: "Cancelled", count: statusCount("Cancelled") },
+  ];
+
+  const rows: (KingsVideo | { id: string; placeholder: true } | BookingRow)[] = isBookingsTab ? shownBookings : displayGrid;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={["top"]}>
@@ -250,11 +345,11 @@ export function ProfileScreen() {
         <FlatList
           key={isBookingsTab ? "bookings" : "kings-grid"}
           data={rows}
-          keyExtractor={(item) => ("_id" in item ? String(item._id || item.id) : item.id)}
+          keyExtractor={(item) => ("raw" in item ? item.id : "_id" in item ? String(item._id || item.id) : item.id)}
           numColumns={isBookingsTab ? 1 : 3}
           renderItem={({ item }) =>
             isBookingsTab
-              ? renderBookingCard({ item: item as Booking })
+              ? renderBookingCard({ item: item as BookingRow })
               : renderCell({ item: item as KingsVideo | { id: string; placeholder: true } })
           }
           columnWrapperStyle={isBookingsTab ? undefined : styles.gridRow}
@@ -331,6 +426,10 @@ export function ProfileScreen() {
                   <Text style={[styles.statNum, { color: colors.text }]}>{compactCount(counts.followers)}</Text>
                   <Text style={[styles.statLabel, { color: colors.textMuted }]}>Followers</Text>
                 </Pressable>
+                <View style={styles.statItem}>
+                  <Text style={[styles.statNum, { color: colors.text }]}>{compactCount(counts.totalLikes)}</Text>
+                  <Text style={[styles.statLabel, { color: colors.textMuted }]}>Likes</Text>
+                </View>
                 <Pressable
                   onPress={() => nav.navigate("KingsPeopleList", { userId, mode: "following" })}
                   style={styles.statItem}
@@ -360,7 +459,6 @@ export function ProfileScreen() {
                 {(
                   [
                     { key: "kings", label: "KINGS", icon: "play-circle-outline" },
-                    { key: "liked", label: "Liked", icon: "heart-outline" },
                     { key: "bookings", label: "Bookings", icon: "calendar-outline" },
                     { key: "saved", label: "Saved", icon: "bookmark-outline" },
                   ] as const
@@ -382,21 +480,44 @@ export function ProfileScreen() {
               </View>
 
               {isBookingsTab ? (
-                bookingsLoading ? (
-                  <StateView visible kind="loading" full={false} />
-                ) : bookingsError ? (
-                  <StateView visible kind="error" full={false} title="Couldn't load bookings" message={bookingsError} />
-                ) : bookings.length === 0 ? (
-                  <StateView
-                    visible
-                    kind="empty"
-                    full={false}
-                    title="No bookings yet"
-                    message="Your stay and property bookings will appear here."
-                    actionLabel="Explore stays"
-                    onAction={() => nav.navigate("ToLet")}
+                <View style={styles.dropdownRow}>
+                  <DropdownSelect
+                    value={categoryFilter}
+                    options={categoryOptions}
+                    onChange={setCategoryFilter}
+                    placeholder="Booking type"
                   />
-                ) : null
+                  <DropdownSelect
+                    value={statusFilter}
+                    options={statusOptions}
+                    onChange={setStatusFilter}
+                    placeholder="Status"
+                  />
+                </View>
+              ) : null}
+              {isBookingsTab && bookingsLoading ? (
+                <StateView visible kind="loading" full={false} />
+              ) : isBookingsTab && bookingsError ? (
+                <StateView visible kind="error" full={false} title="Couldn't load bookings" message={bookingsError} />
+              ) : isBookingsTab && shownBookings.length === 0 ? (
+                <StateView
+                  visible
+                  kind="empty"
+                  full={false}
+                  title={bookings.length === 0 ? "No bookings yet" : "No bookings in this filter"}
+                  message={
+                    bookings.length === 0
+                      ? "Your stay, rental and style bookings will appear here."
+                      : "Try another booking type or status."
+                  }
+                  actionLabel={categoryFilter !== "all" || statusFilter !== "All" ? "Show all" : "Explore stays"}
+                  onAction={() => {
+                    if (categoryFilter !== "all" || statusFilter !== "All") {
+                      setCategoryFilter("all");
+                      setStatusFilter("All");
+                    } else nav.navigate("ToLet");
+                  }}
+                />
               ) : null}
             </View>
           }
@@ -409,9 +530,7 @@ export function ProfileScreen() {
                   <Text style={{ color: colors.textMuted, fontSize: 12 }}>
                     {tab === "kings"
                       ? "Post a short video of your property or stay to appear here."
-                      : tab === "liked"
-                        ? "Videos you like will appear here."
-                        : "Bookmark KINGS to watch them later."}
+                      : "Bookmark KINGS to watch them later."}
                   </Text>
                 ) : loadingMore ? (
                   <Text style={{ color: colors.textMuted, fontSize: 12 }}>Loading more…</Text>
@@ -472,4 +591,5 @@ const styles = StyleSheet.create({
   statusPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
   statusText: { fontSize: 10.5, fontWeight: "800" },
   footer: { alignItems: "center", paddingVertical: 16 },
+  dropdownRow: { flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingTop: 12 },
 });
