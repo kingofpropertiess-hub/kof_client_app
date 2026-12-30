@@ -134,8 +134,8 @@ export function KingsFeedScreen() {
         }
       }
       const res = await KingsApi.feed({ type: st.type, cursor: mode === "more" ? st.cursor : null });
+      const page = Array.isArray(res?.videos) ? res.videos : [];
       if (reqId !== reqIdRef.current) return; // a newer tab switch won
-      const page = res.videos || [];
       if (mode === "more") {
         setVideos(prev => [...prev, ...page.filter(v => !prev.some(p => p.id === v.id))]);
       } else {
@@ -150,8 +150,8 @@ export function KingsFeedScreen() {
           // List not rendered yet — it starts at the top anyway.
         }
       }
-      setCursor(res.nextCursor ?? null);
-      setHasMore(!!res.hasMore && !!res.nextCursor);
+      setCursor(res?.nextCursor ?? null);
+      setHasMore(!!res?.hasMore && !!res?.nextCursor);
     } catch (e) {
       if (reqId !== reqIdRef.current) return;
       if (mode === "reset") setError(e instanceof Error ? e.message : "Couldn't load KINGS videos.");

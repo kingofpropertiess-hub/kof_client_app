@@ -53,25 +53,22 @@ export function SearchScreen() {
     return () => clearTimeout(t);
   }, [query]);
 
-  const loadTrending = useCallback(async (reset = true, nextCursor: string | null = null, quiet = false) => {
-    if (!quiet) {
-      if (reset) setVideosLoading(true);
-      else setLoadingMoreVideos(true);
-    }
+  const loadTrending = useCallback(async (reset = true, nextCursor: string | null = null) => {
+    if (reset) setVideosLoading(true);
+    else setLoadingMoreVideos(true);
     setError(null);
     try {
       const res = await KingsApi.feed({ type: "trending", cursor: reset ? null : nextCursor });
-      setVideos((prev) => (reset ? res.videos || [] : [...prev, ...(res.videos || [])]));
-      setVideoCursor(res.nextCursor ?? null);
-      setHasMoreVideos(Boolean(res.hasMore));
+      const page = Array.isArray(res?.videos) ? res.videos : [];
+      setVideos((prev) => (reset ? page : [...prev, ...page.filter((v) => !prev.some((p) => p.id === v.id))]));
+      setVideoCursor(res?.nextCursor ?? null);
+      setHasMoreVideos(Boolean(res?.hasMore));
     } catch (e: unknown) {
-      if (!quiet) setError(e instanceof Error ? e.message : "Couldn't load trending KINGS.");
+      setError(e instanceof Error ? e.message : "Couldn't load trending KINGS.");
     } finally {
-      if (!quiet) {
-        setVideosLoading(false);
-        setLoadingMoreVideos(false);
-        setRefreshing(false);
-      }
+      setVideosLoading(false);
+      setLoadingMoreVideos(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -88,8 +85,8 @@ export function SearchScreen() {
         KingsApi.searchUsers(q),
         KingsApi.search({ q, limit: 30 }),
       ]);
-      setPeople(users.status === "fulfilled" ? users.value.users || [] : []);
-      setFoundVideos(vids.status === "fulfilled" ? vids.value.videos || [] : []);
+      setPeople(users.status === "fulfilled" ? users.value?.users || [] : []);
+      setFoundVideos(vids.status === "fulfilled" ? vids.value?.videos || [] : []);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Couldn't search.");
     } finally {
@@ -99,12 +96,12 @@ export function SearchScreen() {
 
   useEffect(() => {
     if (debounced) void runSearch(debounced);
-    else void loadTrending(true, null, true);
+    else void loadTrending(true);
   }, [debounced, loadTrending, runSearch]);
 
   useFocusEffect(
     useCallback(() => {
-      if (!debounced) void loadTrending(true, null, true);
+      if (!debounced) void loadTrending(true);
     }, [debounced, loadTrending])
   );
 
@@ -198,6 +195,22 @@ export function SearchScreen() {
   );
 
   const gridData = debounced ? foundVideos : videos;
+  // Empty 3-column tiles while loading or when there are no KINGS yet (Insta-style).
+  const displayGrid: (KingsVideo | { id: string; placeholder: true })[] = gridData.length
+    ? gridData
+    : Array.from({ length: 12 }, (_, i) => ({ id: `__placeholder_${i}`, placeholder: true as const }));
+  const gridBusy = debounced ? searchLoading : videosLoading;
+
+  const renderGridItem = ({ item }: { item: KingsVideo | { id: string; placeholder: true } }) => {
+    if ("placeholder" in item) {
+      return (
+        <View style={[styles.cell, { backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" }]}>
+          <Ionicons name="play-outline" size={20} color={colors.border} />
+        </View>
+      );
+    }
+    return renderVideoCell(item);
+  };
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={["top"]}>
@@ -223,7 +236,7 @@ export function SearchScreen() {
       </View>
 
       <FlatList
-        data={gridData}
+        data={displayGrid}
         keyExtractor={(item) => item.id}
         numColumns={3}
         columnWrapperStyle={styles.gridRow}
@@ -254,7 +267,7 @@ export function SearchScreen() {
               <>
                 <Text style={[styles.section, { color: colors.text }]}>People</Text>
                 {searchLoading ? (
-                  <StateView visible kind="loading" full={false} />
+                  <Text style={[styles.hint, { color: colors.textMuted }]}>Searching…</Text>
                 ) : people.length === 0 ? (
                   <Text style={[styles.hint, { color: colors.textMuted }]}>No people matched “{debounced}”.</Text>
                 ) : (
@@ -271,17 +284,14 @@ export function SearchScreen() {
             {error ? (
               <StateView visible kind="error" full={false} title="Couldn't load" message={error} onRetry={() => (debounced ? void runSearch(debounced) : void loadTrending(true))} />
             ) : null}
-            {!debounced && videosLoading ? <StateView visible kind="loading" full={false} /> : null}
-            {!debounced && !videosLoading && videos.length === 0 && !error ? (
-              <StateView
-                visible
-                kind="empty"
-                full={false}
-                title="No trending KINGS yet"
-                message="When creators post property videos, the trending ones will appear here."
-                actionLabel="Explore KINGS"
-                onAction={() => nav.navigate("Kings")}
-              />
+            {!error && gridData.length === 0 ? (
+              <Text style={[styles.hint, { color: colors.textMuted, textAlign: "center", paddingTop: 12 }]}>
+                {debounced
+                  ? "No KINGS videos matched your search."
+                  : gridBusy
+                    ? "Loading trending KINGS…"
+                    : "Trending KINGS will appear here."}
+              </Text>
             ) : null}
           </View>
         }
@@ -292,7 +302,7 @@ export function SearchScreen() {
             </View>
           ) : undefined
         }
-        renderItem={({ item }) => renderVideoCell(item)}
+        renderItem={renderGridItem}
       />
     </SafeAreaView>
   );
