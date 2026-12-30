@@ -7,7 +7,8 @@ import { fonts, useTheme } from "../theme/ThemeProvider";
 
 /**
  * Premium footer navigation dock:
- * Home · Search · KINGS · Style · To-Let (raised primary FAB) · Bookings · AI · Profile
+ * Home · Search · KINGS · To-Let (raised primary FAB) · Style · Profile
+ * Bookings & AI Assistant live inside the Profile tab.
  */
 
 type IconName = string;
@@ -21,12 +22,10 @@ interface Item {
 
 const ITEMS: Item[] = [
   { route: "Home", label: "Home", icon: "home-outline", activeIcon: "home" },
-  { route: "Style", label: "Style", icon: "color-palette-outline", activeIcon: "color-palette" },
-  { route: "Bookings", label: "Bookings", icon: "calendar-outline", activeIcon: "calendar" },
-  { route: "Profile", label: "Profile", icon: "person-outline", activeIcon: "person" },
-  // Rendered between Home and the center FAB (see JSX below).
-  { route: "Kings", label: "KINGS", icon: "play-circle-outline", activeIcon: "play-circle" },
   { route: "Search", label: "Search", icon: "search-outline", activeIcon: "search" },
+  { route: "Kings", label: "KINGS", icon: "play-circle-outline", activeIcon: "play-circle" },
+  { route: "Style", label: "Style", icon: "color-palette-outline", activeIcon: "color-palette" },
+  { route: "Profile", label: "Profile", icon: "person-outline", activeIcon: "person" },
 ];
 
 /** Routes that belong to the Home discovery flow. */
@@ -41,7 +40,6 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
     route === "Home" ? HOME_FLOW.includes(currentRoute) : currentRoute === route;
 
   const activePillBg = isDark ? "rgba(251,91,126,0.18)" : "rgba(225,29,72,0.10)";
-  const aiPillBg = isDark ? "rgba(251,91,126,0.14)" : "rgba(225,29,72,0.08)";
 
   const navigateTo = (route: string) => {
     const target = state.routes.find(r => r.name === route);
@@ -52,10 +50,6 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
       canPreventDefault: true,
     });
     if (!event.defaultPrevented) navigation.navigate(route);
-  };
-
-  const openAiChat = () => {
-    (navigation.getParent() as any)?.navigate("AiChat");
   };
 
   const renderItem = (item: Item) => {
@@ -100,9 +94,8 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
     >
       <View style={styles.row}>
         {renderItem(ITEMS[0])}
-        {renderItem(ITEMS[5])}
-        {renderItem(ITEMS[4])}
         {renderItem(ITEMS[1])}
+        {renderItem(ITEMS[2])}
 
         {/* Center raised To-Let action */}
         <Pressable
@@ -134,29 +127,8 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
           </Text>
         </Pressable>
 
-        {renderItem(ITEMS[2])}
-
-        {/* AI Assistant quick launch */}
-        <Pressable
-          onPress={openAiChat}
-          style={({ pressed }) => [styles.item, pressed && { opacity: 0.75 }]}
-          accessibilityRole="button"
-          accessibilityLabel="AI Assistant"
-          hitSlop={6}
-        >
-          <View style={[styles.iconPill, { backgroundColor: aiPillBg }]}>
-            <Ionicons name="sparkles" size={18} color={colors.primary} />
-          </View>
-          <Text
-            style={[styles.label, { color: colors.text }]}
-            numberOfLines={1}
-            allowFontScaling={false}
-          >
-            AI
-          </Text>
-        </Pressable>
-
         {renderItem(ITEMS[3])}
+        {renderItem(ITEMS[4])}
       </View>
     </View>
   );
@@ -177,7 +149,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     height: 56,
-    paddingHorizontal: 2,
+    paddingHorizontal: 6,
     overflow: "visible",
     alignItems: "center",
   },
@@ -188,7 +160,7 @@ const styles = StyleSheet.create({
     overflow: "visible",
   },
   iconPill: {
-    width: 38,
+    width: 44,
     height: 30,
     borderRadius: 15,
     alignItems: "center",
@@ -196,7 +168,7 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   label: {
-    fontSize: 10,
+    fontSize: 10.5,
     lineHeight: 13,
     fontFamily: fonts.medium,
     fontWeight: "600",
