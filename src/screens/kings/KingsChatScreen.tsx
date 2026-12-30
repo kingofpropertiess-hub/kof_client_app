@@ -63,13 +63,14 @@ export function KingsChatScreen() {
     setError(null);
     try {
       const res = await KingsApi.messages(conversationId, reset ? null : nextCursor);
-      merge(res.messages || [], !reset);
-      setCursor(res.nextCursor ?? null);
-      setHasMore(Boolean(res.hasMore));
+      const page = Array.isArray(res?.messages) ? res.messages : [];
+      merge(page, !reset);
+      setCursor(res?.nextCursor ?? null);
+      setHasMore(Boolean(res?.hasMore));
     } catch (e: unknown) {
       if (!quiet) setError(e instanceof Error ? e.message : "Could not load messages");
     } finally {
-      if (!quiet) setLoading(false);
+      setLoading(false);
     }
   }, [conversationId, merge]);
 

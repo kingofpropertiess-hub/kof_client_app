@@ -43,17 +43,17 @@ export function KingsPeopleListScreen() {
       const res = mode === "followers"
         ? await KingsApi.followers(userId, reset ? null : nextCursor)
         : await KingsApi.following(userId, reset ? null : nextCursor);
-      setPeople((prev) => (reset ? res.people || [] : [...prev, ...(res.people || [])]));
-      setCursor(res.nextCursor ?? null);
-      setHasMore(Boolean(res.hasMore));
+      const page = Array.isArray(res?.people) ? res.people : [];
+      setPeople((prev) => (reset ? page : [...prev, ...(page.filter((p) => !prev.some((x) => x.id === p.id)))]));
+      setCursor(res?.nextCursor ?? null);
+      setHasMore(Boolean(res?.hasMore));
     } catch (e: unknown) {
       if (!quiet) setError(e instanceof Error ? e.message : `Couldn't load ${title.toLowerCase()}.`);
     } finally {
-      if (!quiet) {
-        setLoading(false);
-        setLoadingMore(false);
-        setRefreshing(false);
-      }
+      // Always clear loading flags, even on quiet focus refreshes.
+      setLoading(false);
+      setLoadingMore(false);
+      setRefreshing(false);
     }
   }, [userId, mode, title]);
 

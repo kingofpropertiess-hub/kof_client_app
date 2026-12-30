@@ -153,6 +153,7 @@ export function SearchScreen() {
 
   const renderPerson = ({ item }: { item: KingsPerson }) => (
     <Pressable
+      key={item.id}
       onPress={() => nav.navigate("KingsProfile", { id: item.id })}
       style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >

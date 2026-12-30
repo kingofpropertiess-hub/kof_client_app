@@ -73,19 +73,19 @@ export function ProfileScreen() {
         KingsApi.userVideos(userId, { tab, cursor: reset ? null : nextCursor }),
       ]);
       if (p?.profile) setProfile(p.profile);
-      setVideos((prev) => (reset ? v.videos || [] : [...prev, ...(v.videos || [])]));
-      setCursor(v.nextCursor ?? null);
-      setHasMore(Boolean(v.hasMore));
+      const page = Array.isArray(v?.videos) ? v.videos : [];
+      setVideos((prev) => (reset ? page : [...prev, ...(page.filter((x) => !prev.some((p) => p.id === x.id)))]));
+      setCursor(v?.nextCursor ?? null);
+      setHasMore(Boolean(v?.hasMore));
       setError(null);
     } catch (e: unknown) {
       if (!quiet) setError(e instanceof Error ? e.message : "Couldn't load profile.");
     } finally {
-      if (!quiet) {
-        setLoading(false);
-        setVideosLoading(false);
-        setLoadingMore(false);
-        setRefreshing(false);
-      }
+      // Always clear loading flags, even on quiet focus refreshes.
+      setLoading(false);
+      setVideosLoading(false);
+      setLoadingMore(false);
+      setRefreshing(false);
     }
   }, [userId, tab]);
 
