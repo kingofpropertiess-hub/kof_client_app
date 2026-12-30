@@ -95,8 +95,6 @@ export function HomeScreen() {
 
   const goExplore = (params?: Record<string, string>) =>
     nav.navigate("Main" as never, { screen: "Explore", params } as never);
-
-  const goStays = () => nav.navigate("Main" as never, { screen: "Stays" } as never);
   const openProperty = (p: Property) =>
     nav.navigate("PropertyDetail", { id: String(p._id ?? p.id) } as never);
   const openStay = (s: Stay) => nav.navigate("StayDetail", { id: String(s._id) } as never);
@@ -109,24 +107,44 @@ export function HomeScreen() {
     setMode(m => (m === next ? "all" : next));
   };
 
-  const trendingStays = useMemo(() => stays.slice(0, 8), [stays]);
+  const cityStays = useMemo(
+    () =>
+      stays.filter(
+        s =>
+          !selectedCity ||
+          [s.city, s.location].some(v => String(v || "").toLowerCase().includes(selectedCity.toLowerCase()))
+      ),
+    [stays, selectedCity]
+  );
+  const cityProperties = useMemo(
+    () =>
+      properties.filter(
+        p =>
+          !selectedCity ||
+          [p.city, p.locality, p.location].some(v =>
+            String(v || "").toLowerCase().includes(selectedCity.toLowerCase())
+          )
+      ),
+    [properties, selectedCity]
+  );
+  const trendingStays = useMemo(() => cityStays.slice(0, 8), [cityStays]);
 
   type Offer = { key: string; kind: "stay"; data: Stay } | { key: string; kind: "property"; data: Property };
 
   const listOffers = useMemo<Offer[]>(() => {
     if (mode === "all") {
       return [
-        ...stays.map(s => ({ key: `s-${String(s._id)}`, kind: "stay" as const, data: s })),
-        ...properties.map(p => ({ key: `p-${String(p._id ?? p.id)}`, kind: "property" as const, data: p })),
+        ...cityStays.map(s => ({ key: `s-${String(s._id)}`, kind: "stay" as const, data: s })),
+        ...cityProperties.map(p => ({ key: `p-${String(p._id ?? p.id)}`, kind: "property" as const, data: p })),
       ];
     }
-    const s = mode === "stays" ? stays : [];
-    const p = mode === "tolet" ? properties : [];
+    const s = mode === "stays" ? cityStays : [];
+    const p = mode === "tolet" ? cityProperties : [];
     return [
       ...s.map(x => ({ key: `s-${String(x._id)}`, kind: "stay" as const, data: x })),
       ...p.map(x => ({ key: `p-${String(x._id ?? x.id)}`, kind: "property" as const, data: x })),
     ];
-  }, [mode, stays, properties]);
+  }, [mode, cityStays, cityProperties]);
 
   const listTitle = LIST_TITLES[mode];
 
@@ -208,10 +226,7 @@ export function HomeScreen() {
             contentContainerStyle={styles.cityRail}
           >
             <Pressable
-              onPress={() => {
-                setSelectedCity(null);
-                goExplore({});
-              }}
+              onPress={() => setSelectedCity(null)}
               style={styles.cityItem}
               accessibilityRole="button"
               accessibilityLabel="Explore nearby cities"
@@ -248,10 +263,7 @@ export function HomeScreen() {
               return (
                 <Pressable
                   key={city.name}
-                  onPress={() => {
-                    setSelectedCity(city.name);
-                    goExplore({ city: city.name });
-                  }}
+                  onPress={() => setSelectedCity(city.name)}
                   style={styles.cityItem}
                   accessibilityRole="button"
                   accessibilityLabel={`Explore properties in ${city.name}`}
@@ -279,6 +291,25 @@ export function HomeScreen() {
             })}
           </ScrollView>
         </View>
+
+        {/* Active city filter indicator — tapping a city stays on Home */}
+        {selectedCity ? (
+          <View style={{ paddingHorizontal: 16 }}>
+            <Pressable
+              onPress={() => setSelectedCity(null)}
+              style={[
+                styles.cityActiveChip,
+                { backgroundColor: colors.primary },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Clear ${selectedCity} filter`}
+            >
+              <Ionicons name="location" size={14} color="#fff" />
+              <Text style={styles.cityActiveText}>Showing {selectedCity} listings</Text>
+              <Ionicons name="close" size={15} color="#fff" />
+            </Pressable>
+          </View>
+        ) : null}
 
         {/* Single Unified Category Filter Pills */}
         <ScrollView
@@ -322,10 +353,10 @@ export function HomeScreen() {
         {mode === "all" && !loading && trendingStays.length > 0 ? (
           <View style={styles.section}>
             <SectionHeader
-              title="Trending Hotels & Villas"
+              title={`${selectedCity ? `${selectedCity} ` : ""}Trending Hotels & Villas`}
               subtitle="Rest for a few hours, book by the hour"
               actionLabel="See all"
-              onAction={goStays}
+              onAction={() => toggleMode("stays")}
               style={{ paddingHorizontal: 16 }}
             />
             <ScrollView
@@ -340,11 +371,11 @@ export function HomeScreen() {
           </View>
         ) : null}
 
-        {/* Curated Horizontal Rail 2 — Top Rental Homes (only in "all" view) */}
-        {mode === "all" && !loading && properties.length > 0 ? (
+        {/* Curated Horizontal Rail 2 — Top Rental Homes / Apartments & PG (only in "all" view) */}
+        {mode === "all" && !loading && cityProperties.length > 0 ? (
           <View style={styles.section}>
             <SectionHeader
-              title="Top Rental Homes"
+              title={`${selectedCity ? `${selectedCity} ` : ""}Top Apartments, PG & Rental Homes`}
               subtitle="Verified homes & apartments on rent"
               actionLabel="See all"
               onAction={() => toggleMode("tolet")}
@@ -355,7 +386,7 @@ export function HomeScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.horizontalRail}
             >
-              {properties.slice(0, 8).map(p => (
+              {cityProperties.slice(0, 8).map(p => (
                 <PropertyCard
                   key={String(p._id ?? p.id)}
                   property={p}
@@ -370,7 +401,7 @@ export function HomeScreen() {
         {/* Main 2-Column Feed */}
         <View style={[styles.section, { paddingHorizontal: 16 }]}>
           <SectionHeader
-            title={listTitle.title}
+            title={selectedCity ? `${listTitle.title} in ${selectedCity}` : listTitle.title}
             subtitle={listTitle.subtitle}
             actionLabel={mode !== "all" ? "Reset" : undefined}
             onAction={mode !== "all" ? () => setMode("all") : undefined}
@@ -411,12 +442,23 @@ export function HomeScreen() {
           ) : (
             <View style={[styles.errBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Ionicons name="search-outline" size={26} color={colors.textMuted} />
-              <Text style={[styles.errTitle, { color: colors.text }]}>No listings found</Text>
-              <Text style={[styles.errSub, { color: colors.textMuted }]}>
-                {mode === "stays"
-                  ? "Partner hotels and villas appear here as vendors add them."
-                  : "Try a different category or pull to refresh."}
+              <Text style={[styles.errTitle, { color: colors.text }]}>
+                {selectedCity ? `No listings in ${selectedCity}` : "No listings found"}
               </Text>
+              <Text style={[styles.errSub, { color: colors.textMuted }]}>
+                {selectedCity
+                  ? "Try another city or show listings from all cities."
+                  : mode === "stays"
+                    ? "Partner hotels and villas appear here as vendors add them."
+                    : "Try a different category or pull to refresh."}
+              </Text>
+              {selectedCity ? (
+                <Pressable onPress={() => setSelectedCity(null)} style={{ marginTop: 10 }}>
+                  <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 13 }}>
+                    Show all cities
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           )}
         </View>
@@ -455,6 +497,16 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
     gap: 18,
   },
+  cityActiveChip: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  cityActiveText: { color: "#fff", fontSize: 12.5, fontWeight: "800" },
   section: {
     gap: 2,
   },
