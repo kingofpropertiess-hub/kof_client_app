@@ -14,14 +14,16 @@ import Ionicons from "react-native-vector-icons/Ionicons";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useAuthGate } from "../../auth/useAuthGate";
 import { KingsApi } from "../../lib/api";
-import type { KingsPerson } from "../../lib/types";
+import type { KingsPerson, KingsVideo } from "../../lib/types";
 import { compactCount } from "../../utils/kings";
 import { StateView } from "../../components/ui/StateView";
 import { SmartImage } from "../../components/ui/SmartImage";
 
 /**
- * Instagram-style Search tab: search people/creators and follow them directly,
- * or switch to KINGS video search.
+ * Instagram-style Search tab:
+ *  - Empty query → trending KINGS in a 3-column reels grid (cursor paged)
+ *  - Typing a name → people results at the top with Follow / Following,
+ *    plus KINGS videos matching the query below.
  */
 export function SearchScreen() {
   const { colors } = useTheme();
@@ -30,53 +32,80 @@ export function SearchScreen() {
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [segment, setSegment] = useState<"people" | "videos">("people");
-  const [people, setPeople] = useState<KingsPerson[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
-  // Debounce typing so we don't hit the live API on every keystroke.
+  // Trending reels grid (default view)
+  const [videos, setVideos] = useState<KingsVideo[]>([]);
+  const [videoCursor, setVideoCursor] = useState<string | null>(null);
+  const [hasMoreVideos, setHasMoreVideos] = useState(false);
+  const [videosLoading, setVideosLoading] = useState(true);
+  const [loadingMoreVideos, setLoadingMoreVideos] = useState(false);
+
+  // People + matching videos when searching
+  const [people, setPeople] = useState<KingsPerson[]>([]);
+  const [foundVideos, setFoundVideos] = useState<KingsVideo[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query.trim()), 300);
     return () => clearTimeout(t);
   }, [query]);
 
-  const load = useCallback(async (reset = true, nextCursor: string | null = null, quiet = false) => {
-    if (segment !== "people") return;
+  const loadTrending = useCallback(async (reset = true, nextCursor: string | null = null, quiet = false) => {
     if (!quiet) {
-      if (reset) setLoading(true);
-      else setLoadingMore(true);
+      if (reset) setVideosLoading(true);
+      else setLoadingMoreVideos(true);
     }
     setError(null);
     try {
-      const res = await KingsApi.searchUsers(debounced || undefined, reset ? null : nextCursor);
-      setPeople((prev) => (reset ? res.users || [] : [...prev, ...(res.users || [])]));
-      setCursor(res.nextCursor ?? null);
-      setHasMore(Boolean(res.hasMore));
+      const res = await KingsApi.feed({ type: "trending", cursor: reset ? null : nextCursor });
+      setVideos((prev) => (reset ? res.videos || [] : [...prev, ...(res.videos || [])]));
+      setVideoCursor(res.nextCursor ?? null);
+      setHasMoreVideos(Boolean(res.hasMore));
     } catch (e: unknown) {
-      if (!quiet) setError(e instanceof Error ? e.message : "Couldn't search people.");
+      if (!quiet) setError(e instanceof Error ? e.message : "Couldn't load trending KINGS.");
     } finally {
       if (!quiet) {
-        setLoading(false);
-        setLoadingMore(false);
+        setVideosLoading(false);
+        setLoadingMoreVideos(false);
         setRefreshing(false);
       }
     }
-  }, [debounced, segment]);
+  }, []);
+
+  const runSearch = useCallback(async (q: string) => {
+    if (!q) {
+      setPeople([]);
+      setFoundVideos([]);
+      return;
+    }
+    setSearchLoading(true);
+    setError(null);
+    try {
+      const [users, vids] = await Promise.allSettled([
+        KingsApi.searchUsers(q),
+        KingsApi.search({ q, limit: 30 }),
+      ]);
+      setPeople(users.status === "fulfilled" ? users.value.users || [] : []);
+      setFoundVideos(vids.status === "fulfilled" ? vids.value.videos || [] : []);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Couldn't search.");
+    } finally {
+      setSearchLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    void load(true);
-  }, [load]);
+    if (debounced) void runSearch(debounced);
+    else void loadTrending(true, null, true);
+  }, [debounced, loadTrending, runSearch]);
 
   useFocusEffect(
     useCallback(() => {
-      if (segment === "people") void load(true, null, true);
-    }, [load, segment])
+      if (!debounced) void loadTrending(true, null, true);
+    }, [debounced, loadTrending])
   );
 
   const toggleFollow = async (person: KingsPerson) => {
@@ -100,13 +129,30 @@ export function SearchScreen() {
       );
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Couldn't update follow status.";
-      // Refresh to resync with server state.
-      void load(true, null, true);
       requireAuth(msg);
+      void runSearch(debounced);
     } finally {
       setBusyId(null);
     }
   };
+
+  const renderVideoCell = (item: KingsVideo) => (
+    <Pressable
+      onPress={() => nav.navigate("Kings", { focusVideoId: item.id })}
+      style={styles.cell}
+      accessibilityRole="button"
+      accessibilityLabel={item.caption || "Open KINGS"}
+    >
+      <SmartImage uri={item.thumbnailUrl} style={styles.cellImage} label="KINGS" />
+      <View style={styles.cellOverlay}>
+        <Ionicons name="play" size={15} color="#fff" />
+        <View style={styles.cellLikes}>
+          <Ionicons name="heart" size={11} color="#fff" />
+          <Text style={styles.cellLikesText}>{compactCount(item.counts?.likes)}</Text>
+        </View>
+      </View>
+    </Pressable>
+  );
 
   const renderPerson = ({ item }: { item: KingsPerson }) => (
     <Pressable
@@ -119,9 +165,7 @@ export function SearchScreen() {
           <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
             {item.name}
           </Text>
-          {item.verified ? (
-            <Ionicons name="checkmark-circle" size={14} color={colors.primary} />
-          ) : null}
+          {item.verified ? <Ionicons name="checkmark-circle" size={14} color={colors.primary} /> : null}
         </View>
         <Text style={[styles.username, { color: colors.textMuted }]} numberOfLines={1}>
           @{item.username || "user"}
@@ -145,12 +189,7 @@ export function SearchScreen() {
           accessibilityRole="button"
           accessibilityLabel={item.isFollowing ? "Unfollow" : "Follow"}
         >
-          <Text
-            style={[
-              styles.followText,
-              { color: item.isFollowing ? colors.text : colors.onPrimary },
-            ]}
-          >
+          <Text style={[styles.followText, { color: item.isFollowing ? colors.text : colors.onPrimary }]}>
             {busyId === item.id ? "…" : item.isFollowing ? "Following" : "Follow"}
           </Text>
         </Pressable>
@@ -158,9 +197,11 @@ export function SearchScreen() {
     </Pressable>
   );
 
+  const gridData = debounced ? foundVideos : videos;
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={["top"]}>
-      {/* Search bar */}
+      {/* Search bar — people search lives here, separate from the trending grid */}
       <View style={[styles.header, { borderColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.text }]}>Search</Text>
         <View style={[styles.searchBox, { backgroundColor: colors.chipBg }]}>
@@ -179,85 +220,87 @@ export function SearchScreen() {
             </Pressable>
           ) : null}
         </View>
-        <View style={styles.segments}>
-          <Pressable
-            onPress={() => setSegment("people")}
-            style={[styles.segment, segment === "people" && { backgroundColor: colors.primary }]}
-          >
-            <Text style={[styles.segmentText, { color: segment === "people" ? colors.onPrimary : colors.textMuted }]}>
-              People
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setSegment("videos")}
-            style={[styles.segment, segment === "videos" && { backgroundColor: colors.primary }]}
-          >
-            <Text style={[styles.segmentText, { color: segment === "videos" ? colors.onPrimary : colors.textMuted }]}>
-              KINGS videos
-            </Text>
-          </Pressable>
-        </View>
       </View>
 
-      {segment === "videos" ? (
-        <View style={styles.switchWrap}>
-          <StateView
-            visible
-            kind="empty"
-            full={false}
-            title="Search KINGS videos"
-            message="Find videos by caption, hashtag, city, price or category."
-            actionLabel="Open video search"
-            onAction={() => nav.navigate("KingsSearch", { q: debounced || undefined })}
-          />
-        </View>
-      ) : loading ? (
-        <StateView visible kind="loading" />
-      ) : error ? (
-        <StateView visible kind="error" title="Couldn't search" message={error} onRetry={() => void load(true)} />
-      ) : people.length === 0 ? (
-        <StateView
-          visible
-          kind="empty"
-          title={debounced ? "No people found" : "No creators yet"}
-          message={debounced ? "Try a different name or username." : "Suggested people will appear here."}
-        />
-      ) : (
-        <FlatList
-          data={people}
-          keyExtractor={(item) => item.id}
-          renderItem={renderPerson}
-          contentContainerStyle={styles.list}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
+      <FlatList
+        data={gridData}
+        keyExtractor={(item) => item.id}
+        numColumns={3}
+        columnWrapperStyle={styles.gridRow}
+        contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              if (debounced) void runSearch(debounced);
+              else {
                 setRefreshing(true);
-                void load(true);
-              }}
-              tintColor={colors.primary}
-            />
+                void loadTrending(true);
+              }
+            }}
+            tintColor={colors.primary}
+          />
+        }
+        onEndReached={() => {
+          if (!debounced && hasMoreVideos && videoCursor && !loadingMoreVideos) {
+            void loadTrending(false, videoCursor);
           }
-          onEndReached={() => {
-            if (hasMore && cursor && !loadingMore) void load(false, cursor);
-          }}
-          onEndReachedThreshold={0.6}
-          ListFooterComponent={
-            loadingMore ? (
-              <View style={styles.footer}>
-                <Text style={{ color: colors.textMuted, fontSize: 12 }}>Loading more…</Text>
-              </View>
-            ) : undefined
-          }
-        />
-      )}
+        }}
+        onEndReachedThreshold={0.6}
+        ListHeaderComponent={
+          <View>
+            {debounced ? (
+              <>
+                <Text style={[styles.section, { color: colors.text }]}>People</Text>
+                {searchLoading ? (
+                  <StateView visible kind="loading" full={false} />
+                ) : people.length === 0 ? (
+                  <Text style={[styles.hint, { color: colors.textMuted }]}>No people matched “{debounced}”.</Text>
+                ) : (
+                  <View style={styles.peopleList}>{people.map((p) => renderPerson({ item: p }))}</View>
+                )}
+                <Text style={[styles.section, { color: colors.text }]}>KINGS videos</Text>
+                {foundVideos.length === 0 && !searchLoading ? (
+                  <Text style={[styles.hint, { color: colors.textMuted }]}>No videos matched “{debounced}”.</Text>
+                ) : null}
+              </>
+            ) : (
+              <Text style={[styles.section, { color: colors.text }]}>Trending KINGS</Text>
+            )}
+            {error ? (
+              <StateView visible kind="error" full={false} title="Couldn't load" message={error} onRetry={() => (debounced ? void runSearch(debounced) : void loadTrending(true))} />
+            ) : null}
+            {!debounced && videosLoading ? <StateView visible kind="loading" full={false} /> : null}
+            {!debounced && !videosLoading && videos.length === 0 && !error ? (
+              <StateView
+                visible
+                kind="empty"
+                full={false}
+                title="No trending KINGS yet"
+                message="When creators post property videos, the trending ones will appear here."
+                actionLabel="Explore KINGS"
+                onAction={() => nav.navigate("Kings")}
+              />
+            ) : null}
+          </View>
+        }
+        ListFooterComponent={
+          !debounced && loadingMoreVideos ? (
+            <View style={styles.footer}>
+              <Text style={{ color: colors.textMuted, fontSize: 12 }}>Loading more…</Text>
+            </View>
+          ) : undefined
+        }
+        renderItem={({ item }) => renderVideoCell(item)}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, borderBottomWidth: 1, gap: 10 },
+  header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10, borderBottomWidth: 1, gap: 8 },
   title: { fontSize: 24, fontWeight: "900", letterSpacing: -0.4 },
   searchBox: {
     flexDirection: "row",
@@ -268,19 +311,30 @@ const styles = StyleSheet.create({
     height: 42,
   },
   input: { flex: 1, fontSize: 14 },
-  segments: { flexDirection: "row", gap: 8 },
-  segment: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18, backgroundColor: "rgba(128,128,128,0.12)" },
-  segmentText: { fontSize: 12.5, fontWeight: "700" },
-  list: { padding: 14, gap: 8, paddingBottom: 30 },
+  list: { paddingBottom: 30 },
+  section: { fontSize: 15, fontWeight: "900", paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8 },
+  hint: { fontSize: 12.5, paddingHorizontal: 12, paddingBottom: 10 },
+  peopleList: { paddingHorizontal: 12, gap: 8, paddingBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 14, padding: 12 },
-  avatar: { width: 50, height: 50, borderRadius: 25 },
+  avatar: { width: 46, height: 46, borderRadius: 23 },
   rowBody: { flex: 1, gap: 2 },
   nameLine: { flexDirection: "row", alignItems: "center", gap: 4 },
   name: { fontSize: 14.5, fontWeight: "800", flexShrink: 1 },
   username: { fontSize: 12.5 },
   meta: { fontSize: 11.5, marginTop: 2 },
-  followBtn: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  followBtn: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 },
   followText: { fontSize: 12.5, fontWeight: "800" },
-  switchWrap: { flex: 1, justifyContent: "center" },
+  gridRow: { gap: 2, paddingHorizontal: 2 },
+  cell: { flex: 1, aspectRatio: 3 / 4, margin: 1, overflow: "hidden", backgroundColor: "#111" },
+  cellImage: { width: "100%", height: "100%" },
+  cellOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0,0,0,0.22)",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
+    padding: 6,
+  },
+  cellLikes: { flexDirection: "row", alignItems: "center", gap: 3 },
+  cellLikesText: { color: "#fff", fontSize: 10.5, fontWeight: "800" },
   footer: { alignItems: "center", paddingVertical: 14 },
 });
