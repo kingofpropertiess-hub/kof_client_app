@@ -13,17 +13,27 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { useTheme } from "../../theme/ThemeProvider";
 import { useAuthGate } from "../../auth/useAuthGate";
-import { KingsApi } from "../../lib/api";
-import type { KingsPerson, KingsVideo } from "../../lib/types";
+import { KingsApi, PropertyApi, StayApi, StyleApi } from "../../lib/api";
+import type { KingsPerson, KingsVideo, Property, Stay, StyleExpert } from "../../lib/types";
 import { compactCount } from "../../utils/kings";
+import { formatAmount } from "../../utils/format";
 import { StateView } from "../../components/ui/StateView";
 import { SmartImage } from "../../components/ui/SmartImage";
 
+interface FoundListing {
+  id: string;
+  kind: "property" | "stay" | "expert";
+  title: string;
+  subtitle: string;
+  priceLabel: string;
+  image?: string;
+}
+
 /**
- * Instagram-style Search tab:
+ * Search tab:
  *  - Empty query → trending KINGS in a 3-column reels grid (cursor paged)
- *  - Typing a name → people results at the top with Follow / Following,
- *    plus KINGS videos matching the query below.
+ *  - Typing anything → matching LISTINGS (properties, stays/hotels, style experts)
+ *    first, then People with Follow, then KINGS videos.
  */
 export function SearchScreen() {
   const { colors } = useTheme();
@@ -40,7 +50,8 @@ export function SearchScreen() {
   const [videosLoading, setVideosLoading] = useState(true);
   const [loadingMoreVideos, setLoadingMoreVideos] = useState(false);
 
-  // People + matching videos when searching
+  // People + matching listings/videos when searching
+  const [foundListings, setFoundListings] = useState<FoundListing[]>([]);
   const [people, setPeople] = useState<KingsPerson[]>([]);
   const [foundVideos, setFoundVideos] = useState<KingsVideo[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -74,6 +85,7 @@ export function SearchScreen() {
 
   const runSearch = useCallback(async (q: string) => {
     if (!q) {
+      setFoundListings([]);
       setPeople([]);
       setFoundVideos([]);
       return;
@@ -81,10 +93,53 @@ export function SearchScreen() {
     setSearchLoading(true);
     setError(null);
     try {
-      const [users, vids] = await Promise.allSettled([
+      const [propsRes, staysRes, expertsRes, users, vids] = await Promise.allSettled([
+        PropertyApi.list({ search: q, limit: 20 }),
+        StayApi.list({ search: q }),
+        StyleApi.listExperts({ search: q }),
         KingsApi.searchUsers(q),
         KingsApi.search({ q, limit: 30 }),
       ]);
+      const listings: FoundListing[] = [];
+      if (propsRes.status === "fulfilled" && Array.isArray(propsRes.value?.properties)) {
+        for (const p of propsRes.value.properties as Property[]) {
+          listings.push({
+            id: `p-${p._id ?? p.id}`,
+            kind: "property",
+            title: p.title || "Property",
+            subtitle: [p.locality, p.city].filter(Boolean).join(", ") || p.location || "",
+            priceLabel: p.priceLabel || (p.price ? formatAmount(p.price) : ""),
+            image: p.image || p.images?.[0],
+          });
+        }
+      }
+      if (staysRes.status === "fulfilled") {
+        const raw = staysRes.value as unknown;
+        const stayList = Array.isArray(raw) ? (raw as Stay[]) : (raw as { stays?: Stay[] })?.stays || [];
+        for (const s of stayList) {
+          listings.push({
+            id: `s-${s._id}`,
+            kind: "stay",
+            title: s.name || s.title || "Stay",
+            subtitle: [s.location, s.city].filter(Boolean).join(", ") || s.type || "",
+            priceLabel: s.priceLabel || (s.price || s.pricePerHour ? `${formatAmount(s.price || s.pricePerHour)}${s.priceLabel || "/hr"}` : ""),
+            image: s.images?.[0],
+          });
+        }
+      }
+      if (expertsRes.status === "fulfilled" && Array.isArray(expertsRes.value?.professionals)) {
+        for (const e of expertsRes.value.professionals as StyleExpert[]) {
+          listings.push({
+            id: `e-${e._id || e.id}`,
+            kind: "expert",
+            title: e.name || "Style expert",
+            subtitle: [e.category, e.location || e.city].filter(Boolean).join(" · "),
+            priceLabel: "",
+            image: e.profileImage || e.coverImage,
+          });
+        }
+      }
+      setFoundListings(listings);
       setPeople(users.status === "fulfilled" ? users.value?.users || [] : []);
       setFoundVideos(vids.status === "fulfilled" ? vids.value?.videos || [] : []);
     } catch (e: unknown) {
@@ -151,6 +206,42 @@ export function SearchScreen() {
     </Pressable>
   );
 
+  const renderListingCard = (item: FoundListing) => {
+    const target =
+      item.kind === "stay"
+        ? { name: "StayDetail", params: { id: item.id.replace(/^s-/, "") } }
+        : item.kind === "expert"
+          ? { name: "ExpertDetail", params: { id: item.id.replace(/^e-/, "") } }
+          : { name: "PropertyDetail", params: { id: item.id.replace(/^p-/, "") } };
+    const kindLabel = item.kind === "stay" ? "Stay" : item.kind === "expert" ? "Style Expert" : "Property";
+    return (
+      <Pressable
+        key={item.id}
+        onPress={() => nav.navigate(target.name, target.params)}
+        style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      >
+        <SmartImage uri={item.image} style={styles.listingThumb} label={kindLabel} />
+        <View style={styles.rowBody}>
+          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+            {item.title}
+          </Text>
+          <Text style={[styles.username, { color: colors.textMuted }]} numberOfLines={1}>
+            {item.subtitle || kindLabel}
+          </Text>
+          <View style={styles.listingMetaRow}>
+            <Text style={[styles.listingKind, { color: colors.primary }]}>{kindLabel}</Text>
+            {item.priceLabel ? (
+              <Text style={[styles.listingPrice, { color: colors.text }]} numberOfLines={1}>
+                {item.priceLabel}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+        <Ionicons name="chevron-forward" size={17} color={colors.textMuted} />
+      </Pressable>
+    );
+  };
+
   const renderPerson = ({ item }: { item: KingsPerson }) => (
     <Pressable
       key={item.id}
@@ -196,10 +287,11 @@ export function SearchScreen() {
   );
 
   const gridData = debounced ? foundVideos : videos;
-  // Empty 3-column tiles while loading or when there are no KINGS yet (Insta-style).
-  const displayGrid: (KingsVideo | { id: string; placeholder: true })[] = gridData.length
-    ? gridData
-    : Array.from({ length: 12 }, (_, i) => ({ id: `__placeholder_${i}`, placeholder: true as const }));
+  // Empty 3-column tiles on the default trending view only (Insta-style).
+  const displayGrid: (KingsVideo | { id: string; placeholder: true })[] =
+    gridData.length || debounced
+      ? gridData
+      : Array.from({ length: 12 }, (_, i) => ({ id: `__placeholder_${i}`, placeholder: true as const }));
   const gridBusy = debounced ? searchLoading : videosLoading;
 
   const renderGridItem = ({ item }: { item: KingsVideo | { id: string; placeholder: true } }) => {
@@ -266,10 +358,16 @@ export function SearchScreen() {
           <View>
             {debounced ? (
               <>
-                <Text style={[styles.section, { color: colors.text }]}>People</Text>
+                <Text style={[styles.section, { color: colors.text }]}>Listings</Text>
                 {searchLoading ? (
                   <Text style={[styles.hint, { color: colors.textMuted }]}>Searching…</Text>
-                ) : people.length === 0 ? (
+                ) : foundListings.length === 0 ? (
+                  <Text style={[styles.hint, { color: colors.textMuted }]}>No listings matched “{debounced}”.</Text>
+                ) : (
+                  <View style={styles.peopleList}>{foundListings.map(renderListingCard)}</View>
+                )}
+                <Text style={[styles.section, { color: colors.text }]}>People</Text>
+                {people.length === 0 ? (
                   <Text style={[styles.hint, { color: colors.textMuted }]}>No people matched “{debounced}”.</Text>
                 ) : (
                   <View style={styles.peopleList}>{people.map((p) => renderPerson({ item: p }))}</View>
@@ -285,13 +383,9 @@ export function SearchScreen() {
             {error ? (
               <StateView visible kind="error" full={false} title="Couldn't load" message={error} onRetry={() => (debounced ? void runSearch(debounced) : void loadTrending(true))} />
             ) : null}
-            {!error && gridData.length === 0 ? (
+            {!debounced && !error && gridData.length === 0 ? (
               <Text style={[styles.hint, { color: colors.textMuted, textAlign: "center", paddingTop: 12 }]}>
-                {debounced
-                  ? "No KINGS videos matched your search."
-                  : gridBusy
-                    ? "Loading trending KINGS…"
-                    : "Trending KINGS will appear here."}
+                {gridBusy ? "Loading trending KINGS…" : "Trending KINGS will appear here."}
               </Text>
             ) : null}
           </View>
@@ -328,6 +422,10 @@ const styles = StyleSheet.create({
   peopleList: { paddingHorizontal: 12, gap: 8, paddingBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 14, padding: 12 },
   avatar: { width: 46, height: 46, borderRadius: 23 },
+  listingThumb: { width: 62, height: 62, borderRadius: 10 },
+  listingMetaRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 3 },
+  listingKind: { fontSize: 10.5, fontWeight: "800", textTransform: "uppercase" },
+  listingPrice: { fontSize: 12.5, fontWeight: "900" },
   rowBody: { flex: 1, gap: 2 },
   nameLine: { flexDirection: "row", alignItems: "center", gap: 4 },
   name: { fontSize: 14.5, fontWeight: "800", flexShrink: 1 },
