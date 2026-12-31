@@ -252,11 +252,12 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
   const toggleWishlist = async () => {
     if (!requireAuth("Sign in to save this property to your wishlist.")) return;
     if (!property) return;
+    const pid = property.id ?? property._id;
     const next = !saved;
     setSaved(next);
     try {
-      if (next) await WishlistApi.add(property._id);
-      else await WishlistApi.remove(property._id);
+      if (next) await WishlistApi.add(pid);
+      else await WishlistApi.remove(pid);
     } catch {
       setSaved(!next);
     }
@@ -267,8 +268,8 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
       if (!property || !user) return;
       try {
         const res = await WishlistApi.ids();
-        const rawList = res.ids || res.savedPropertyIds || [];
-        setSaved((rawList as unknown[]).map(String).includes(String(property._id)));
+        const rawList = res.savedProperties || res.ids || res.savedPropertyIds || [];
+        setSaved((rawList as unknown[]).map(String).includes(String(property.id ?? property._id)));
       } catch {}
     })();
   }, [property, user]);
@@ -304,7 +305,7 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <SafeAreaView edges={["left", "right"]} style={{ flex: 1, backgroundColor: colors.background }}>
+      <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.background }}>
         {/* Gallery header */}
         <View>
           <SmartImage uri={images[g()]} label="Property photo" style={{ width: "100%", height: 265 }} />

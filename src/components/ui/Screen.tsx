@@ -27,7 +27,7 @@ export function Screen({ children, scroll, scrollProps, style, padTop = 0 }: Pro
 
   if (scroll) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={["bottom", "left", "right"]}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={["top", "bottom", "left", "right"]}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -46,7 +46,7 @@ export function Screen({ children, scroll, scrollProps, style, padTop = 0 }: Pro
   }
 
   return (
-    <SafeAreaView style={[{ flex: 1, backgroundColor: colors.background }, styles.fill]} edges={["bottom", "left", "right"]}>
+    <SafeAreaView style={[{ flex: 1, backgroundColor: colors.background }, styles.fill]} edges={["top", "bottom", "left", "right"]}>
       {content}
     </SafeAreaView>
   );

@@ -287,7 +287,7 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <SafeAreaView edges={["left", "right"]} style={{ flex: 1 }}>
+      <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1 }}>
         <View>
           <SmartImage uri={stay.images?.[0]} label="Stay photo" style={{ width: "100%", height: 250 }} />
           <Pressable onPress={() => goBackSafe(navigation)} style={styles.backBtn} accessibilityLabel="Go back">

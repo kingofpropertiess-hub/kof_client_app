@@ -128,7 +128,7 @@ export function BookingDetailScreen({ navigation }: { navigation: any }) {
       : "This booking was cancelled";
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["bottom", "left", "right"]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["top", "bottom", "left", "right"]}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 12 }} showsVerticalScrollIndicator={false}>
         <ScreenHeader title="Booking details" onBack={() => goBackSafe(navigation)} />
 

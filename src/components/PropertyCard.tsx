@@ -66,7 +66,7 @@ export function PropertyCard({ property, horizontal, style, onPress }: Props) {
           onPress={e => {
             e?.stopPropagation?.();
             if (!requireAuth("Sign in to save this property to your wishlist.")) return;
-            void toggle(property._id || property.id);
+            void toggle(property.id ?? property._id);
           }}
           onPressIn={e => e.stopPropagation()}
           style={[styles.heart, { backgroundColor: colors.surface }]}
