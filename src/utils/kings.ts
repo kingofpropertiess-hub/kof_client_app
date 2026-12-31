@@ -4,6 +4,7 @@
  * these are labels, mappings and formatters only.
  */
 
+
 export interface KingsFeedTab {
   label: string;
   type: string;
