@@ -4,6 +4,7 @@ import {
   Alert,
   AppState,
   FlatList,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -137,6 +138,12 @@ export function KingsFeedScreen() {
       const res = await KingsApi.feed({ type: st.type, cursor: mode === "more" ? st.cursor : null });
       const page = Array.isArray(res?.videos) ? res.videos : [];
       if (reqId !== reqIdRef.current) return; // a newer tab switch won
+      // Warm the thumbnail cache before these reels come into view — a cold
+      // cache leaves the poster undecoded for frames, which shows the black
+      // container underneath (reads as a flicker on the incoming reel).
+      [...pinned, ...page].forEach(v => {
+        if (v.thumbnailUrl) Image.prefetch(v.thumbnailUrl).catch(() => {});
+      });
       if (mode === "more") {
         setVideos(prev => [...prev, ...page.filter(v => !prev.some(p => p.id === v.id))]);
       } else {
@@ -502,6 +509,12 @@ export function KingsFeedScreen() {
           windowSize={5}
           maxToRenderPerBatch={3}
           initialNumToRender={2}
+          // Keep native views attached even for reels that scrolled fully
+          // off-screen. With the Android default (true) the cell's native
+          // hierarchy — including the TextureView — is detached and rebuilt
+          // when it re-enters view; that re-attach gap flashes black on the
+          // reel you scroll back to, and no JS poster layer can cover it.
+          removeClippedSubviews={false}
           onRefresh={() => {
             setRefreshing(true);
             void load("reset");
