@@ -11,6 +11,7 @@ import { compactCount } from "../../utils/kings";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { StateView } from "../../components/ui/StateView";
 import { SmartImage } from "../../components/ui/SmartImage";
+import { goBackSafe } from "../../utils/goBack";
 
 /** Followers / Following list of a KINGS creator. */
 export function KingsPeopleListScreen() {
@@ -130,7 +131,7 @@ export function KingsPeopleListScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={["top"]}>
-      <ScreenHeader title={title} onBack={() => nav.goBack()} />
+      <ScreenHeader title={title} onBack={() => goBackSafe(nav)} />
       {loading ? (
         <StateView visible kind="loading" />
       ) : error ? (

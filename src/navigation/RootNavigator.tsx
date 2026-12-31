@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from "react";
+import { BackHandler } from "react-native";
+import { createNavigationContainerRef } from "@react-navigation/native";
 import { NavigationContainer, DefaultTheme, DarkTheme } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -48,6 +50,7 @@ const Stack = createNativeStackNavigator<MainStackParamList>();
 const AuthStackNavigator = createNativeStackNavigator<AuthStackParamList>();
 
 const renderTabBar = (props: BottomTabBarProps) => <BottomTabBar {...props} />;
+const navigationRef = createNavigationContainerRef<any>();
 
 function MainTabs() {
   return (
@@ -114,6 +117,18 @@ export function RootNavigator() {
     return () => clearTimeout(t);
   }, [authReady, minElapsed, splashMounted]);
 
+  // Guarantee Android hardware back always pops the active stack reliably.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (navigationRef.isReady() && navigationRef.canGoBack()) {
+        navigationRef.goBack();
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, []);
+
   const navTheme = {
     ...(isDark ? DarkTheme : DefaultTheme),
     colors: {
@@ -131,7 +146,7 @@ export function RootNavigator() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
-      <NavigationContainer theme={navTheme}>
+      <NavigationContainer ref={navigationRef} theme={navTheme}>
         {status === "guest" && !guestMode ? (
           <AuthStack />
         ) : (

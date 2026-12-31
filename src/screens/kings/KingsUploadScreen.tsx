@@ -24,6 +24,7 @@ import { KINGS_CATEGORIES, KINGS_VISIBILITIES } from "../../utils/kings";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { StateView } from "../../components/ui/StateView";
 import { Button } from "../../components/ui/Button";
+import { goBackSafe } from "../../utils/goBack";
 
 /** Server-enforced bounds: 5–90 s (pickers cap capture at 60 s). */
 const MIN_SECONDS = 5;
@@ -254,7 +255,7 @@ export function KingsUploadScreen() {
           ? "Your draft is saved. Finish it anytime from My KINGS."
           : "Your video is live — or under review while our team checks it. Track it in My KINGS.",
         [
-          { text: "Done", onPress: () => nav.goBack() },
+          { text: "Done", onPress: () => goBackSafe(nav) },
           { text: "My KINGS", onPress: () => nav.replace("KingsMyKings") },
         ]
       );
@@ -278,7 +279,7 @@ export function KingsUploadScreen() {
   if (!user) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
-        <ScreenHeader title="Create KINGS" onBack={() => nav.goBack()} />
+        <ScreenHeader title="Create KINGS" onBack={() => goBackSafe(nav)} />
         <StateView
           visible
           kind="empty"
@@ -296,7 +297,7 @@ export function KingsUploadScreen() {
       <ScreenHeader
         title="Create KINGS"
         subtitle="Short property videos · 5–90 seconds"
-        onBack={() => nav.goBack()}
+        onBack={() => goBackSafe(nav)}
         right={
           <Pressable onPress={() => nav.navigate("KingsMyKings")} hitSlop={8} style={styles.headBtn}>
             <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 13.5 }}>My KINGS</Text>

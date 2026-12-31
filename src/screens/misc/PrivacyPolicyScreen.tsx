@@ -12,6 +12,7 @@ import { useNavigation } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { useTheme } from "../../theme/ThemeProvider";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
+import { goBackSafe } from "../../utils/goBack";
 
 export function PrivacyPolicyScreen() {
   const { colors } = useTheme();
@@ -26,7 +27,7 @@ export function PrivacyPolicyScreen() {
       <ScreenHeader
         title="Privacy Policy"
         subtitle="Data Safety & Disclosures"
-        onBack={() => navigation.goBack()}
+        onBack={() => goBackSafe(navigation)}
         right={
           <Pressable onPress={openWeb} hitSlop={8} style={styles.webBtn} accessibilityLabel="Open in browser">
             <Ionicons name="open-outline" size={20} color={colors.primary} />

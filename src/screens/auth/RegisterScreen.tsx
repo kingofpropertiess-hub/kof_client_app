@@ -10,6 +10,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useAuth } from "../../auth/AuthProvider";
 import { FieldErrors, hasErrors, validateRegister } from "../../utils/validation";
 import { ApiError } from "../../lib/client";
+import { goBackSafe } from "../../utils/goBack";
 
 export function RegisterScreen() {
   const navigation = useNavigation<any>();
@@ -48,7 +49,7 @@ export function RegisterScreen() {
         phone: form.phone.trim() || undefined,
       });
       // Guest flow: close the auth modal and return to the browsing screen.
-      if (fromGuest) navigation.goBack();
+      if (fromGuest) goBackSafe(navigation);
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Registration failed. Please try again.";
       Alert.alert("Registration failed", msg);
@@ -60,7 +61,7 @@ export function RegisterScreen() {
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.back} accessibilityLabel="Back">
+        <Pressable onPress={() => goBackSafe(navigation)} style={styles.back} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </Pressable>
       </View>
@@ -111,7 +112,7 @@ export function RegisterScreen() {
             disabled={loading}
             onLoadingChange={setGoogleLoading}
             onSuccess={() => {
-              if (fromGuest) navigation.goBack();
+              if (fromGuest) goBackSafe(navigation);
             }}
           />
 

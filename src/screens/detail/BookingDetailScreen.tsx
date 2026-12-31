@@ -12,6 +12,7 @@ import { Button } from "../../components/ui/Button";
 import { StateView } from "../../components/ui/StateView";
 import { bookingStatusMeta, formatAmount, formatDatePretty, formatSlotLabel } from "../../utils/format";
 import { bookingRef } from "../../components/booking/BookingSheets";
+import { goBackSafe } from "../../utils/goBack";
 
 export function BookingDetailScreen({ navigation }: { navigation: any }) {
   const { colors } = useTheme();
@@ -80,7 +81,7 @@ export function BookingDetailScreen({ navigation }: { navigation: any }) {
   if (!user) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
-        <ScreenHeader title="Booking details" onBack={() => navigation.goBack()} />
+        <ScreenHeader title="Booking details" onBack={() => goBackSafe(navigation)} />
         <StateView
           visible
           kind="empty"
@@ -96,7 +97,7 @@ export function BookingDetailScreen({ navigation }: { navigation: any }) {
   if (loading) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
-        <ScreenHeader title="Booking details" onBack={() => navigation.goBack()} />
+        <ScreenHeader title="Booking details" onBack={() => goBackSafe(navigation)} />
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
@@ -107,7 +108,7 @@ export function BookingDetailScreen({ navigation }: { navigation: any }) {
   if (error || !booking) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
-        <ScreenHeader title="Booking details" onBack={() => navigation.goBack()} />
+        <ScreenHeader title="Booking details" onBack={() => goBackSafe(navigation)} />
         <StateView visible kind="error" title="Couldn't load booking" message={error || "Not found"} onRetry={load} />
       </SafeAreaView>
     );
@@ -129,7 +130,7 @@ export function BookingDetailScreen({ navigation }: { navigation: any }) {
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={["bottom", "left", "right"]}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 12 }} showsVerticalScrollIndicator={false}>
-        <ScreenHeader title="Booking details" onBack={() => navigation.goBack()} />
+        <ScreenHeader title="Booking details" onBack={() => goBackSafe(navigation)} />
 
         {/* Status hero */}
         <View style={[styles.hero, { backgroundColor: meta.bg }]}>

@@ -20,10 +20,11 @@ import { KINGS_REPORT_REASONS, compactCount, moderationPill } from "../../utils/
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { StateView } from "../../components/ui/StateView";
 import type { KingsProfile, KingsVideo } from "../../lib/types";
+import { goBackSafe } from "../../utils/goBack";
 
-type TabKey = "kings" | "liked" | "saved";
+type TabKey = "kings" | "saved";
 
-/** KINGS creator profile: counts, follow/message, and the video grid tabs. */
+/** KINGS creator profile: counts (incl. total Likes), follow/message, and video grid tabs. */
 export function KingsProfileScreen() {
   const { colors } = useTheme();
   const nav = useNavigation<any>();
@@ -235,7 +236,7 @@ export function KingsProfileScreen() {
   if (loading) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
-        <ScreenHeader title="KINGS profile" onBack={() => nav.goBack()} />
+        <ScreenHeader title="KINGS profile" onBack={() => goBackSafe(nav)} />
         <StateView visible kind="loading" />
       </SafeAreaView>
     );
@@ -244,7 +245,7 @@ export function KingsProfileScreen() {
   if (error || !profile) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
-        <ScreenHeader title="KINGS profile" onBack={() => nav.goBack()} />
+        <ScreenHeader title="KINGS profile" onBack={() => goBackSafe(nav)} />
         <StateView
           visible
           kind="error"
@@ -263,7 +264,7 @@ export function KingsProfileScreen() {
       <ScreenHeader
         title={profile.name}
         subtitle={profile.username ? `@${profile.username}` : undefined}
-        onBack={() => nav.goBack()}
+        onBack={() => goBackSafe(nav)}
         right={
           <View style={{ flexDirection: "row", gap: 4 }}>
             <Pressable onPress={() => void shareProfile()} hitSlop={8} style={styles.headBtn} accessibilityLabel="Share profile">
@@ -363,8 +364,8 @@ export function KingsProfileScreen() {
               {[
                 { label: "KINGS", value: counts.videos },
                 { label: "Followers", value: counts.followers },
-                { label: "Following", value: counts.following },
                 { label: "Likes", value: counts.totalLikes },
+                { label: "Following", value: counts.following },
               ].map(c => (
                 <View key={c.label} style={styles.countItem}>
                   <Text style={[styles.countValue, { color: colors.text }]} allowFontScaling={false}>
@@ -404,16 +405,19 @@ export function KingsProfileScreen() {
                       {profile.isFollowing ? "Following" : "Follow"}
                     </Text>
                   </Pressable>
-                  <Pressable
-                    onPress={() => void startChat()}
-                    style={[styles.msgBtn, { borderColor: colors.border }]}
-                    accessibilityRole="button"
-                  >
-                    <Ionicons name="chatbubble-outline" size={16} color={colors.text} />
-                    <Text style={[styles.msgText, { color: colors.text }]} allowFontScaling={false}>
-                      Message
-                    </Text>
-                  </Pressable>
+                  {/* Customers can only view vendor profiles — no chat with partners. */}
+                  {profile.role !== "vendor" ? (
+                    <Pressable
+                      onPress={() => void startChat()}
+                      style={[styles.msgBtn, { borderColor: colors.border }]}
+                      accessibilityRole="button"
+                    >
+                      <Ionicons name="chatbubble-outline" size={16} color={colors.text} />
+                      <Text style={[styles.msgText, { color: colors.text }]} allowFontScaling={false}>
+                        Message
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </>
               ) : (
                 <Pressable
@@ -455,7 +459,6 @@ export function KingsProfileScreen() {
               <TabBtn label="KINGS" active={tab === "kings"} onPress={() => setTab("kings")} colors={colors} />
               {isSelf ? (
                 <>
-                  <TabBtn label="Liked" active={tab === "liked"} onPress={() => setTab("liked")} colors={colors} />
                   <TabBtn label="Saved" active={tab === "saved"} onPress={() => setTab("saved")} colors={colors} />
                 </>
               ) : null}
@@ -480,15 +483,13 @@ export function KingsProfileScreen() {
             <StateView
               visible
               kind="empty"
-              title={tab === "kings" ? "No KINGS yet" : tab === "liked" ? "No liked videos yet" : "No saved videos yet"}
+              title={tab === "kings" ? "No KINGS yet" : "No saved videos yet"}
               message={
                 tab === "kings"
                   ? isSelf
                     ? "Record your first property tour and publish it."
                     : "This creator hasn't posted a KINGS yet."
-                  : tab === "liked"
-                    ? "Videos you like will show up here."
-                    : "Videos you save will show up here."
+                  : "Videos you save will show up here."
               }
               actionLabel={tab === "kings" && isSelf ? "Create a KINGS" : undefined}
               onAction={tab === "kings" && isSelf ? () => nav.navigate("KingsUpload") : undefined}

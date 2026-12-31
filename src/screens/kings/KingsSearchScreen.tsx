@@ -19,6 +19,7 @@ import { KINGS_CATEGORIES, compactCount } from "../../utils/kings";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { StateView } from "../../components/ui/StateView";
 import type { KingsSearchSuggestions, KingsVideo } from "../../lib/types";
+import { goBackSafe } from "../../utils/goBack";
 
 const PAGE_SIZE = 18;
 
@@ -168,7 +169,7 @@ export function KingsSearchScreen() {
       <ScreenHeader
         title="Search KINGS"
         subtitle="Videos, creators & properties"
-        onBack={() => nav.goBack()}
+        onBack={() => goBackSafe(nav)}
       />
 
       {/* Search bar */}

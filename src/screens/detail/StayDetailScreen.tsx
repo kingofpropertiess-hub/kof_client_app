@@ -22,6 +22,7 @@ import { StateView } from "../../components/ui/StateView";
 import { BookingConfirmSheet, BookingSuccessSheet, bookingRef } from "../../components/booking/BookingSheets";
 import { dateStrip, toISODate, formatPriceINR } from "../../utils/format";
 import { FieldErrors, validateContact } from "../../utils/validation";
+import { goBackSafe } from "../../utils/goBack";
 
 type AvailResponse = {
   success?: boolean;
@@ -268,7 +269,7 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
   if (error || !stay) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
-        <StateView visible kind="error" title="Couldn't load stay" message={error || "Not found"} onRetry={() => navigation.goBack()} />
+        <StateView visible kind="error" title="Couldn't load stay" message={error || "Not found"} onRetry={() => goBackSafe(navigation)} />
       </SafeAreaView>
     );
   }
@@ -289,7 +290,7 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
       <SafeAreaView edges={["left", "right"]} style={{ flex: 1 }}>
         <View>
           <SmartImage uri={stay.images?.[0]} label="Stay photo" style={{ width: "100%", height: 250 }} />
-          <Pressable onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel="Go back">
+          <Pressable onPress={() => goBackSafe(navigation)} style={styles.backBtn} accessibilityLabel="Go back">
             <Ionicons name="chevron-back" size={22} color={colors.text} />
           </Pressable>
         </View>
@@ -492,7 +493,7 @@ export function StayDetailScreen({ navigation }: { navigation: any }) {
           ]}
           onViewBookings={() => { setDone(null); navigation.navigate("Main", { screen: "Bookings" } as never); }}
           secondaryLabel="Done"
-          onSecondary={() => { setDone(null); navigation.goBack(); }}
+          onSecondary={() => { setDone(null); goBackSafe(navigation); }}
         />
       </SafeAreaView>
     </View>

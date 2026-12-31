@@ -26,6 +26,7 @@ import { StateView } from "../../components/ui/StateView";
 import { BookingConfirmSheet, BookingSuccessSheet, bookingRef } from "../../components/booking/BookingSheets";
 import { dateStrip, toISODate, formatSlotLabel, formatPriceINR } from "../../utils/format";
 import { FieldErrors, hasErrors, validateContact } from "../../utils/validation";
+import { goBackSafe } from "../../utils/goBack";
 
 export function PropertyDetailScreen({ navigation }: { navigation: any }) {
   const { colors } = useTheme();
@@ -285,7 +286,7 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
   if (error || !property) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
-        <StateView visible kind="error" title="Couldn't load property" message={error || "Not found"} onRetry={() => navigation.goBack()} />
+        <StateView visible kind="error" title="Couldn't load property" message={error || "Not found"} onRetry={() => goBackSafe(navigation)} />
       </SafeAreaView>
     );
   }
@@ -324,7 +325,7 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
               ))}
             </ScrollView>
           ) : null}
-          <Pressable onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: colors.surface }]} accessibilityLabel="Go back">
+          <Pressable onPress={() => goBackSafe(navigation)} style={[styles.backBtn, { backgroundColor: colors.surface }]} accessibilityLabel="Go back">
             <Ionicons name="chevron-back" size={22} color={colors.text} />
           </Pressable>
           <Pressable onPress={toggleWishlist} style={[styles.heartBtn, { backgroundColor: colors.surface }]} accessibilityLabel="Save">
@@ -586,7 +587,7 @@ export function PropertyDetailScreen({ navigation }: { navigation: any }) {
           ]}
           onViewBookings={() => { setBookingDone(null); navigation.navigate("Main", { screen: "Bookings" } as never); }}
           secondaryLabel="Done"
-          onSecondary={() => { setBookingDone(null); navigation.goBack(); }}
+          onSecondary={() => { setBookingDone(null); goBackSafe(navigation); }}
         />
 
         {/* Inquiry modal */}

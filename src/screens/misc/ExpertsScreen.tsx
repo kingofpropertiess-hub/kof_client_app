@@ -30,6 +30,7 @@ import {
   stylePriceLabel,
   styleSpecs,
 } from "../../utils/format";
+import { goBackSafe } from "../../utils/goBack";
 
 /** Editorial hero palette — a luxury studio feel that anchors the Style tab. */
 const HERO = {
@@ -549,7 +550,7 @@ export function ExpertsScreen() {
       <View style={styles.topBar}>
         {!isTab ? (
           <Pressable
-            onPress={() => nav.goBack()}
+            onPress={() => goBackSafe(nav)}
             style={styles.backBtn}
             accessibilityLabel="Go back"
             hitSlop={8}

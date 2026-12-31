@@ -10,6 +10,7 @@ import type { NotificationItem } from "../../lib/types";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { StateView } from "../../components/ui/StateView";
 import { formatDatePretty } from "../../utils/format";
+import { goBackSafe } from "../../utils/goBack";
 
 export function NotificationsScreen() {
   const { colors } = useTheme();
@@ -72,7 +73,7 @@ export function NotificationsScreen() {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
       <ScreenHeader
         title="Notifications"
-        onBack={() => nav.goBack()}
+        onBack={() => goBackSafe(nav)}
         right={
           items.length > 0 ? (
             <Pressable onPress={markAll} hitSlop={8} style={{ marginRight: 6 }}>

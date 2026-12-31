@@ -21,6 +21,7 @@ import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { StateView } from "../../components/ui/StateView";
 import { SmartImage } from "../../components/ui/SmartImage";
 import { timeAgo } from "../../utils/kings";
+import { goBackSafe } from "../../utils/goBack";
 
 export function KingsChatListScreen() {
   const { colors } = useTheme();
@@ -153,7 +154,7 @@ export function KingsChatListScreen() {
       <ScreenHeader
         title="Messages"
         subtitle={totalUnread > 0 ? `${totalUnread} unread` : "Your KINGS chats"}
-        onBack={() => nav.goBack()}
+        onBack={() => goBackSafe(nav)}
         right={
           <Pressable
             onPress={() => {

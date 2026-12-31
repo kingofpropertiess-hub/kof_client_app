@@ -23,6 +23,7 @@ import { StateView } from "../../components/ui/StateView";
 import { SmartImage } from "../../components/ui/SmartImage";
 import { Button } from "../../components/ui/Button";
 import { compactCount, moderationPill, timeAgo } from "../../utils/kings";
+import { goBackSafe } from "../../utils/goBack";
 
 const STATUS_FILTERS = [
   { key: "", label: "All" },
@@ -190,7 +191,7 @@ export function KingsMyKingsScreen() {
       <ScreenHeader
         title="My KINGS"
         subtitle={user ? "Manage your videos" : undefined}
-        onBack={() => nav.goBack()}
+        onBack={() => goBackSafe(nav)}
         right={
           <Pressable
             onPress={() => {

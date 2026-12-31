@@ -16,6 +16,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { AiApi } from "../../lib/api";
 import type { Property } from "../../lib/types";
 import { SmartImage } from "../../components/ui/SmartImage";
+import { goBackSafe } from "../../utils/goBack";
 
 import { useNavigation, useRoute } from "@react-navigation/native";
 interface Msg {
@@ -92,9 +93,9 @@ export function AiChatScreen() {
   }, [messages.length, thinking, properties.length]);
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.surfaceAlt }]} edges={["bottom", "left", "right"]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.surfaceAlt }]} edges={["top", "bottom", "left", "right"]}>
       <View style={styles.header}>
-        <Pressable onPress={() => nav.goBack()} accessibilityLabel="Close chat" hitSlop={10}>
+        <Pressable onPress={() => goBackSafe(nav)} accessibilityLabel="Close chat" hitSlop={14}>
           <Ionicons name="close" size={24} color={colors.text} />
         </Pressable>
         <View style={[styles.aiDot, { backgroundColor: colors.primary }]}>

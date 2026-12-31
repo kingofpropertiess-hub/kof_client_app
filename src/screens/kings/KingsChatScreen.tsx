@@ -21,6 +21,7 @@ import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { StateView } from "../../components/ui/StateView";
 import { SmartImage } from "../../components/ui/SmartImage";
 import { clockTime } from "../../utils/kings";
+import { goBackSafe } from "../../utils/goBack";
 
 export function KingsChatScreen() {
   const { colors } = useTheme();
@@ -211,7 +212,7 @@ export function KingsChatScreen() {
               onPress: async () => {
                 try {
                   await KingsApi.block(peer.id);
-                  nav.goBack();
+                  goBackSafe(nav);
                 } catch (e: unknown) {
                   Alert.alert("Error", e instanceof Error ? e.message : "Could not block user");
                 }
@@ -231,7 +232,7 @@ export function KingsChatScreen() {
               onPress: async () => {
                 try {
                   await KingsApi.deleteConversation(conversationId);
-                  nav.goBack();
+                  goBackSafe(nav);
                 } catch (e: unknown) {
                   Alert.alert("Error", e instanceof Error ? e.message : "Could not delete chat");
                 }
@@ -249,7 +250,7 @@ export function KingsChatScreen() {
       <ScreenHeader
         title={peer.name || "Chat"}
         subtitle={peer.role === "vendor" ? "Business" : undefined}
-        onBack={() => nav.goBack()}
+        onBack={() => goBackSafe(nav)}
         right={
           <Pressable onPress={headerMenu} hitSlop={8} style={styles.menuBtn} accessibilityLabel="Chat options">
             <Ionicons name="ellipsis-vertical" size={21} color={colors.text} />

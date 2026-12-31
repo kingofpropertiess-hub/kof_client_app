@@ -11,6 +11,7 @@ import { StateView } from "../../components/ui/StateView";
 import type { Property } from "../../lib/types";
 
 import { useNavigation } from "@react-navigation/native";
+import { goBackSafe } from "../../utils/goBack";
 export function WishlistScreen() {
   const { colors } = useTheme();
   const nav = useNavigation<any>();
@@ -57,7 +58,7 @@ export function WishlistScreen() {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="My Wishlist" subtitle={`${ids.size} saved properties`} onBack={() => nav.goBack()} />
+      <ScreenHeader title="My Wishlist" subtitle={`${ids.size} saved properties`} onBack={() => goBackSafe(nav)} />
       <FlatList
         data={items}
         keyExtractor={(p, i) => String(p._id ?? i)}

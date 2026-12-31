@@ -10,6 +10,7 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { useAuth } from "../../auth/AuthProvider";
 import { hasErrors, validateLogin, FieldErrors } from "../../utils/validation";
 import { ApiError } from "../../lib/client";
+import { goBackSafe } from "../../utils/goBack";
 
 export function LoginScreen() {
   const navigation = useNavigation<any>();
@@ -33,7 +34,7 @@ export function LoginScreen() {
       // Guest flow: the auth modal is pushed on top of the main stack, so close
       // it to drop the user back on the screen they were browsing.
       // The welcome flow is swapped out by RootNavigator instead.
-      if (fromGuest) navigation.goBack();
+      if (fromGuest) goBackSafe(navigation);
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Sign in failed. Please try again.";
       Alert.alert("Sign in failed", msg);
@@ -45,7 +46,7 @@ export function LoginScreen() {
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.back} accessibilityLabel="Back">
+        <Pressable onPress={() => goBackSafe(navigation)} style={styles.back} accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </Pressable>
       </View>
@@ -102,7 +103,7 @@ export function LoginScreen() {
             disabled={loading}
             onLoadingChange={setGoogleLoading}
             onSuccess={() => {
-              if (fromGuest) navigation.goBack();
+              if (fromGuest) goBackSafe(navigation);
             }}
           />
 

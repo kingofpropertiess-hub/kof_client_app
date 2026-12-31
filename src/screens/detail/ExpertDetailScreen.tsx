@@ -38,6 +38,7 @@ import {
   styleSpecs,
   toISODate,
 } from "../../utils/format";
+import { goBackSafe } from "../../utils/goBack";
 
 /** Options mirror the web booking modal (src/app/style/[id]/page.tsx). */
 const BUDGET_OPTS = ["Under ₹25,000", "₹25,000 - ₹50,000", "₹50,000 - ₹1 Lakh", "₹1 Lakh+"];
@@ -234,7 +235,7 @@ export function ExpertDetailScreen() {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="Back to Style Experts" onBack={() => nav.goBack()} />
+      <ScreenHeader title="Back to Style Experts" onBack={() => goBackSafe(nav)} />
 
       {loading ? (
         <View style={styles.center}>
@@ -248,7 +249,7 @@ export function ExpertDetailScreen() {
           message={error || "The requested expert profile does not exist or has been updated."}
           onRetry={() => void load()}
           actionLabel="Back to Style Experts"
-          onAction={() => nav.goBack()}
+          onAction={() => goBackSafe(nav)}
           style={{ borderRadius: 0 }}
         />
       ) : (

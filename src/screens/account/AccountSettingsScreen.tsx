@@ -12,6 +12,7 @@ import { Button } from "../../components/ui/Button";
 import { GoogleAuthButton } from "../../components/ui/GoogleAuthButton";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { initialsOf } from "../../utils/format";
+import { goBackSafe } from "../../utils/goBack";
 
 /** All account / property settings previously on the Profile tab, preserved in full. */
 export function AccountSettingsScreen() {
@@ -65,7 +66,7 @@ export function AccountSettingsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background, paddingTop: topInset(insets.top, 8) }]}>
-      <ScreenHeader title="Settings & Account" onBack={() => nav.goBack()} />
+      <ScreenHeader title="Settings & Account" onBack={() => goBackSafe(nav)} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30 + insets.bottom, gap: 12 }} showsVerticalScrollIndicator={false}>
         <View style={[styles.userCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Pressable

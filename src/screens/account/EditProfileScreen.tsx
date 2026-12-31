@@ -14,6 +14,7 @@ import { initialsOf } from "../../utils/format";
 import { ApiError } from "../../lib/client";
 import type { NavigationProp } from "@react-navigation/native";
 import type { RootStackParamList } from "../../navigation/types";
+import { goBackSafe } from "../../utils/goBack";
 
 export function EditProfileScreen() {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
@@ -78,7 +79,7 @@ export function EditProfileScreen() {
         });
       }
       Alert.alert("Saved", "Your profile has been updated.", [
-        { text: "OK", onPress: () => navigation.goBack() },
+        { text: "OK", onPress: () => goBackSafe(navigation) },
       ]);
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Could not save changes";
@@ -91,7 +92,7 @@ export function EditProfileScreen() {
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 30, gap: 12 }} showsVerticalScrollIndicator={false}>
-        <ScreenHeader title="Edit profile" onBack={() => navigation.goBack()} />
+        <ScreenHeader title="Edit profile" onBack={() => goBackSafe(navigation)} />
         <View style={{ gap: 14, marginTop: 8 }}>
           {/* Profile photo */}
           <View style={[styles.photoCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>

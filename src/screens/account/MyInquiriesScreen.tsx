@@ -10,6 +10,7 @@ import type { Inquiry } from "../../lib/types";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { StateView } from "../../components/ui/StateView";
 import { formatDatePretty } from "../../utils/format";
+import { goBackSafe } from "../../utils/goBack";
 
 export function MyInquiriesScreen() {
   const { colors } = useTheme();
@@ -63,7 +64,7 @@ export function MyInquiriesScreen() {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]}>
-      <ScreenHeader title="My Inquiries" subtitle="Messages you've sent to sellers" onBack={() => nav.goBack()} />
+      <ScreenHeader title="My Inquiries" subtitle="Messages you've sent to sellers" onBack={() => goBackSafe(nav)} />
       <FlatList
         data={items}
         keyExtractor={(q, i) => q._id || String(i)}
