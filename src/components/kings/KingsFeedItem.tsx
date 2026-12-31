@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -54,6 +54,11 @@ export function KingsFeedItem({
   onEnded,
 }: Props) {
   const { colors } = useTheme();
+  // Per-video pause toggled by tapping the video surface (Insta/Reels style).
+  const [userPaused, setUserPaused] = useState(false);
+  useEffect(() => {
+    if (!isActive) setUserPaused(false);
+  }, [isActive]);
 
   const liked = !!video.viewer?.liked;
   const saved = !!video.viewer?.saved;
@@ -106,11 +111,29 @@ export function KingsFeedItem({
           uri={video.videoUrl}
           poster={video.thumbnailUrl}
           active={isActive}
-          paused={paused}
+          paused={paused || userPaused}
           volume={volume}
           height={height}
           onEnded={() => onEnded(video)}
         />
+      ) : null}
+
+      {/* Tap anywhere on the video to pause / resume */}
+      {isActive ? (
+        <Pressable
+          onPress={() => setUserPaused(p => !p)}
+          style={styles.tapLayer}
+          accessibilityRole="button"
+          accessibilityLabel={userPaused ? "Play video" : "Pause video"}
+        />
+      ) : null}
+
+      {isActive && userPaused ? (
+        <View style={styles.pausedWrap} pointerEvents="none">
+          <View style={styles.pausedBadge}>
+            <Ionicons name="play" size={42} color="#fff" />
+          </View>
+        </View>
       ) : null}
 
       {/* Bottom-left info block */}
@@ -243,7 +266,7 @@ export function KingsFeedItem({
           () => onLike(video),
           liked
         )}
-        {actionBtn("chatbubble-ellipse", compactCount(commentCount), () => onComments(video))}
+        {actionBtn("chatbubble-ellipses-outline", compactCount(commentCount), () => onComments(video))}
         {actionBtn(
           shareCount > 0 ? "arrow-redo" : "arrow-redo-outline",
           compactCount(shareCount),
@@ -265,6 +288,21 @@ export function KingsFeedItem({
 const styles = StyleSheet.create({
   page: { width: "100%", backgroundColor: "#000", overflow: "hidden" },
   abs: { ...StyleSheet.absoluteFill },
+  tapLayer: { ...StyleSheet.absoluteFill },
+  pausedWrap: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pausedBadge: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: "rgba(0,0,0,0.42)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingLeft: 5,
+  },
   info: {
     position: "absolute",
     left: 14,
