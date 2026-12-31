@@ -590,7 +590,8 @@ const styles = StyleSheet.create({
   tabLabel: { fontSize: 14.5, fontWeight: "800" },
   tabUnderline: { height: 3, width: 34, borderRadius: 2, backgroundColor: "transparent", marginTop: 8 },
   cell: {
-    flex: 1 / 3,
+    flex: 1,
+    maxWidth: "33.33%",
     borderRadius: 10,
     overflow: "hidden",
     marginBottom: 8,

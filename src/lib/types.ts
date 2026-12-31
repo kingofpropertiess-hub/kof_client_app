@@ -237,6 +237,7 @@ export interface StyleExpert {
 /** Feed tab → `type` query param on GET /kings/feed. */
 export type KingsFeedType =
   | "foryou"
+  | "friends"
   | "following"
   | "nearby"
   | "trending"

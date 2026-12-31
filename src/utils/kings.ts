@@ -9,17 +9,10 @@ export interface KingsFeedTab {
   type: string;
 }
 
-/** Horizontally scrollable feed tabs → `type` query param on GET /kings/feed. */
+/** Two feed tabs (Instagram style) → `type` query param on GET /kings/feed. */
 export const KINGS_FEED_TABS: KingsFeedTab[] = [
-  { label: "For You", type: "foryou" },
-  { label: "Following", type: "following" },
-  { label: "Nearby", type: "nearby" },
-  { label: "Trending", type: "trending" },
-  { label: "Sale", type: "sale" },
-  { label: "Hotels & Villas", type: "hotels_villas" },
-  { label: "Rental", type: "rental" },
-  { label: "PG & Rooms", type: "pg_rooms" },
-  { label: "Style", type: "style" },
+  { label: "Kings", type: "foryou" },
+  { label: "Friends", type: "friends" },
 ];
 
 /** Upload categories (server-enforced CTA rules per category). */

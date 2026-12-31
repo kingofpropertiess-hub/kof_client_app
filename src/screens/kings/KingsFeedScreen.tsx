@@ -3,33 +3,33 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
-  Clipboard,
   FlatList,
   Pressable,
-  ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { useIsFocused, useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Ionicons from "react-native-vector-icons/Ionicons";
 import { topInset } from "../../theme/ThemeProvider";
-import { useAuth } from "../../auth/AuthProvider";
 import { useAuthGate } from "../../auth/useAuthGate";
 import { KingsApi } from "../../lib/api";
-import { KINGS_ENQUIRY_CTAS, KINGS_FEED_TABS, KINGS_REPORT_REASONS } from "../../utils/kings";
+import { KINGS_ENQUIRY_CTAS, KINGS_FEED_TABS } from "../../utils/kings";
 import { StateView } from "../../components/ui/StateView";
 import { KingsFeedItem } from "../../components/kings/KingsFeedItem";
 import { KingsCommentsSheet } from "../../components/kings/KingsCommentsSheet";
 import { KingsEnquirySheet } from "../../components/kings/KingsEnquirySheet";
+import { KingsShareSheet } from "../../components/kings/KingsShareSheet";
 import type { KingsVideo } from "../../lib/types";
 
 /** View time before a watch event may be reported (client-side debounce floor). */
 const VIEW_MIN_WATCH_MS = 5000;
 /** Never send two view events for the same video less than 30 s apart. */
 const VIEW_DEBOUNCE_MS = 30000;
+
+/** Only the two visible tabs ("Kings" and "Friends") are valid feed types. */
+const tabTypeOrDefault = (value: unknown): string =>
+  KINGS_FEED_TABS.some(t => t.type === value) ? String(value) : KINGS_FEED_TABS[0].type;
 
 /**
  * KINGS — full-screen vertical video feed (TikTok/Reels style).
@@ -40,7 +40,6 @@ export function KingsFeedScreen() {
   const insets = useSafeAreaInsets();
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
-  const { user } = useAuth();
   const requireAuth = useAuthGate();
   const isFocused = useIsFocused();
 
@@ -48,7 +47,7 @@ export function KingsFeedScreen() {
     ? String(route.params.focusVideoId)
     : null;
 
-  const [type, setType] = useState<string>(String(route.params?.type || "foryou"));
+  const [type, setType] = useState<string>(tabTypeOrDefault(route.params?.type));
   const [videos, setVideos] = useState<KingsVideo[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
@@ -58,10 +57,12 @@ export function KingsFeedScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [appActive, setAppActive] = useState(AppState.currentState === "active");
-  const [muted, setMuted] = useState(false);
   const [containerH, setContainerH] = useState(0);
+  // Global mute (Instagram-style speaker button) — persists across reels.
+  const [muted, setMuted] = useState(false);
   const [commentsFor, setCommentsFor] = useState<KingsVideo | null>(null);
   const [enquiryFor, setEnquiryFor] = useState<KingsVideo | null>(null);
+  const [shareFor, setShareFor] = useState<KingsVideo | null>(null);
 
   // Refs mirroring state so the stable loaders/viewability callback never go stale.
   const stateRef = useRef({ type, cursor, hasMore, loading, loadingMore });
@@ -182,7 +183,7 @@ export function KingsFeedScreen() {
     if (!routeFocusId) return;
     focusIdRef.current = routeFocusId;
     consumedFocusRef.current = false;
-    const nextType = String(route.params?.type || "foryou");
+    const nextType = tabTypeOrDefault(route.params?.type);
     if (nextType !== stateRef.current.type) {
       setType(nextType);
       return;
@@ -233,7 +234,9 @@ export function KingsFeedScreen() {
   // ----- viewability: only the active item plays -----
   const viewabilityConfig = useRef({
     itemVisiblePercentThreshold: 60,
-    minimumViewTime: 250,
+    // Short enough that the incoming page starts playing as soon as it locks
+    // in, long enough to ignore sub-frame toggles while dragging.
+    minimumViewTime: 100,
   }).current;
 
   const onViewableItemsChanged = useRef((info: { viewableItems: { item?: any; index?: number | null; isViewable?: boolean }[] }) => {
@@ -322,123 +325,18 @@ export function KingsFeedScreen() {
     }
   };
 
-  const onShare = async (v: KingsVideo) => {
-    try {
-      const res = await KingsApi.share(v.id, "native");
-      await Share.share({
-        message: res.link,
-        title: v.caption || "KINGS on King of Properties",
-      });
-    } catch (e) {
-      Alert.alert("Couldn't share", e instanceof Error ? e.message : "Please try again.");
-    }
-  };
+  // Opens the Instagram-style share sheet: friends (DM) + WhatsApp/Telegram/apps + copy link.
+  const onShare = (v: KingsVideo) => setShareFor(v);
 
-  const sendToChat = async (v: KingsVideo) => {
-    if (!requireAuth("Sign in to share KINGS in chat.")) return;
-    if (!v.creator?.id) return;
-    if (user && (String(user._id) === String(v.creator.id) || String(user.id) === String(v.creator.id))) {
-      Alert.alert("That's your video", "You can't share a KINGS with yourself.");
-      return;
-    }
-    try {
-      const conv = await KingsApi.createConversation(v.creator.id, v.creator.role);
-      const conversationId = conv.id || conv.conversation?.id;
-      await KingsApi.sendMessage(conversationId, { messageType: "video", sharedVideoId: v.id });
-      navigation.navigate("KingsChat", {
-        conversationId,
-        peer: {
-          id: v.creator.id,
-          name: v.creator.name,
-          avatar: v.creator.avatar,
-          role: v.creator.role,
-        },
-      } as never);
-    } catch (e) {
-      Alert.alert("Couldn't send", e instanceof Error ? e.message : "Please try again.");
-    }
-  };
-
-  const reportVideo = (v: KingsVideo) => {
-    if (!requireAuth("Sign in to report this video.")) return;
-    Alert.alert(
-      "Report video",
-      "Why are you reporting this?",
-      [
-        ...KINGS_REPORT_REASONS.map(reason => ({
-          text: reason,
-          onPress: () => {
-            KingsApi.report(v.id, { reason })
-              .then(() => Alert.alert("Thanks", "Our team will review this video."))
-              .catch(err =>
-                Alert.alert("Couldn't report", err instanceof Error ? err.message : "Please try again.")
-              );
-          },
-        })),
-        { text: "Cancel", style: "cancel" as const },
-      ],
-      { cancelable: true }
+  /** A friend got the video in their DM — bump the share count in the feed. */
+  const onVideoSent = (v: KingsVideo) =>
+    setVideos(prev =>
+      prev.map(x =>
+        x.id === v.id
+          ? { ...x, counts: { ...x.counts, shares: (x.counts?.shares || 0) + 1 } }
+          : x
+      )
     );
-  };
-
-  const onMore = (v: KingsVideo) => {
-    const ownVideo = !!v.isOwner;
-    const buttons: {
-      text: string;
-      style?: "cancel" | "destructive" | "default";
-      onPress?: () => void;
-    }[] = [];
-    if (!ownVideo) {
-      buttons.push({ text: "Send in chat", onPress: () => void sendToChat(v) });
-    }
-    buttons.push({
-      text: "Copy link",
-      onPress: () => {
-        KingsApi.share(v.id, "copy")
-          .then(res => {
-            Clipboard.setString(res.link);
-            Alert.alert("Link copied", "Paste it anywhere to share this KINGS.");
-          })
-          .catch(err =>
-            Alert.alert("Couldn't copy", err instanceof Error ? err.message : "Please try again.")
-          );
-      },
-    });
-    if (!ownVideo) {
-      buttons.push({ text: "View profile", onPress: () => openCreator(v) });
-      buttons.push({ text: "Report", style: "destructive", onPress: () => reportVideo(v) });
-      buttons.push({
-        text: "Block creator",
-        style: "destructive",
-        onPress: () =>
-          Alert.alert(
-            `Block ${v.creator?.name || "creator"}?`,
-            "You won't see their KINGS and they can't message you. Blocking removes any follows between you.",
-            [
-              { text: "Cancel", style: "cancel" },
-              {
-                text: "Block",
-                style: "destructive",
-                onPress: () => {
-                  KingsApi.block(v.creator.id)
-                    .then(() =>
-                      setVideos(prev => prev.filter(x => x.creator?.id !== v.creator.id))
-                    )
-                    .catch(err =>
-                      Alert.alert(
-                        "Couldn't block",
-                        err instanceof Error ? err.message : "Please try again."
-                      )
-                    );
-                },
-              },
-            ]
-          ),
-      });
-    }
-    buttons.push({ text: "Cancel", style: "cancel" });
-    Alert.alert("KINGS", undefined, buttons, { cancelable: true });
-  };
 
   const openCreator = (v: KingsVideo) => {
     if (!v.creator?.id) return;
@@ -548,12 +446,6 @@ export function KingsFeedScreen() {
     setType(next);
   };
 
-  const openSearch = () => navigation.navigate("KingsSearch" as never);
-  const openUpload = () => {
-    if (!requireAuth("Sign in to upload a KINGS video.")) return;
-    navigation.navigate("KingsUpload" as never);
-  };
-
   const onEndReached = useCallback(() => {
     if (!stateRef.current.loading && !stateRef.current.loadingMore && stateRef.current.hasMore) {
       void load("more");
@@ -568,12 +460,13 @@ export function KingsFeedScreen() {
       showPlayer={Math.abs(index - activeIndex) <= 1}
       paused={!appActive || !isFocused}
       volume={muted ? 0 : 1}
+      muted={muted}
+      onToggleMute={() => setMuted(m => !m)}
       onLike={onLike}
       onSave={onSave}
       onFollow={onFollow}
       onComments={v => setCommentsFor(v)}
       onShare={onShare}
-      onMore={onMore}
       onCta={openCta}
       onOpenCreator={openCreator}
       onHashtag={openHashtag}
@@ -597,7 +490,6 @@ export function KingsFeedScreen() {
           data={videos}
           keyExtractor={v => v.id}
           renderItem={renderItem}
-          pagingEnabled
           snapToInterval={containerH}
           decelerationRate="fast"
           disableIntervalMomentum
@@ -607,10 +499,9 @@ export function KingsFeedScreen() {
           onEndReached={onEndReached}
           onEndReachedThreshold={0.6}
           getItemLayout={(_, index) => ({ length: containerH, offset: containerH * index, index })}
-          windowSize={3}
-          maxToRenderPerBatch={2}
+          windowSize={5}
+          maxToRenderPerBatch={3}
           initialNumToRender={2}
-          removeClippedSubviews
           onRefresh={() => {
             setRefreshing(true);
             void load("reset");
@@ -619,44 +510,9 @@ export function KingsFeedScreen() {
         />
       ) : null}
 
-      {/* Top overlay: brand + feed tabs (floats over the video) */}
+      {/* Top overlay: two Instagram-style feed tabs right under the status bar */}
       <View style={styles.topOverlay} pointerEvents="box-none">
-        <View style={[styles.topRow, { paddingTop: topInset(insets.top, 6) }]}>
-          <Text style={styles.brand} allowFontScaling={false}>
-            KINGS
-          </Text>
-          <View style={{ flex: 1 }} />
-          <Pressable
-            onPress={() => setMuted(m => !m)}
-            style={styles.topBtn}
-            hitSlop={8}
-            accessibilityLabel={muted ? "Unmute videos" : "Mute videos"}
-          >
-            <Ionicons name={muted ? "volume-mute" : "volume-high"} size={21} color="#fff" />
-          </Pressable>
-          <Pressable
-            onPress={openSearch}
-            style={styles.topBtn}
-            hitSlop={8}
-            accessibilityLabel="Search KINGS"
-          >
-            <Ionicons name="search" size={22} color="#fff" />
-          </Pressable>
-          <Pressable
-            onPress={openUpload}
-            style={styles.topBtn}
-            hitSlop={8}
-            accessibilityLabel="Create a KINGS"
-          >
-            <Ionicons name="add-circle-outline" size={24} color="#fff" />
-          </Pressable>
-        </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabsRow}
-        >
+        <View style={[styles.tabsRow, { paddingTop: topInset(insets.top, 2) }]}>
           {KINGS_FEED_TABS.map(tab => {
             const active = tab.type === type;
             return (
@@ -679,7 +535,7 @@ export function KingsFeedScreen() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
       </View>
 
       {/* Loading / error / empty overlays */}
@@ -704,14 +560,12 @@ export function KingsFeedScreen() {
           <StateView
             visible
             kind="empty"
-            title={type === "following" ? "No KINGS from creators you follow" : "No videos here yet"}
+            title={type === "friends" ? "No KINGS from friends yet" : "No KINGS yet"}
             message={
-              type === "following"
-                ? "Follow creators from the For You feed and their videos will show up here."
-                : "When creators post videos in this category, they'll appear here."
+              type === "friends"
+                ? "KINGS posted or liked by people you follow will show up here."
+                : "When creators post videos, they'll appear here."
             }
-            actionLabel={type === "following" ? "Discover creators" : "Create a KINGS"}
-            onAction={() => (type === "following" ? selectType("foryou") : openUpload())}
           />
         </View>
       ) : null}
@@ -737,6 +591,16 @@ export function KingsFeedScreen() {
         visible={!!enquiryFor}
         onClose={() => setEnquiryFor(null)}
       />
+      {/* Instagram-style share: friends (DM) + WhatsApp / Telegram / apps / copy link */}
+      <KingsShareSheet
+        video={shareFor}
+        visible={!!shareFor}
+        onClose={() => setShareFor(null)}
+        onSent={onVideoSent}
+        onBlockCreator={v =>
+          setVideos(prev => prev.filter(x => x.creator?.id !== v.creator.id))
+        }
+      />
     </View>
   );
 }
@@ -744,35 +608,11 @@ export function KingsFeedScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, overflow: "hidden" },
   topOverlay: { position: "absolute", top: 0, left: 0, right: 0 },
-  topRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 14,
-    paddingBottom: 8,
-    gap: 6,
-  },
-  brand: {
-    color: "#fff",
-    fontSize: 21,
-    fontWeight: "900",
-    letterSpacing: 1.5,
-    textShadowColor: "rgba(0,0,0,0.45)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
-  },
-  topBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.28)",
-  },
-  tabsRow: { paddingHorizontal: 12, gap: 18, paddingBottom: 6 },
-  tabItem: { alignItems: "center", gap: 4, paddingVertical: 4 },
+  tabsRow: { flexDirection: "row" },
+  tabItem: { flex: 1, alignItems: "center", gap: 5, paddingBottom: 8 },
   tabLabel: {
     color: "rgba(255,255,255,0.72)",
-    fontSize: 14.5,
+    fontSize: 15,
     fontWeight: "700",
     textShadowColor: "rgba(0,0,0,0.4)",
     textShadowOffset: { width: 0, height: 1 },
@@ -780,7 +620,7 @@ const styles = StyleSheet.create({
   },
   tabLabelActive: { color: "#fff", fontSize: 15.5, fontWeight: "900" },
   tabBar: {
-    width: 20,
+    width: 42,
     height: 3,
     borderRadius: 2,
     backgroundColor: "#fff",

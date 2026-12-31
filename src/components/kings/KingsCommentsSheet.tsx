@@ -301,9 +301,6 @@ export function KingsCommentsSheet({ videoId, visible, total = 0, onClose, onCou
           <Text style={[styles.title, { color: colors.text }]}>
             Comments{count > 0 ? ` · ${compactCount(count)}` : ""}
           </Text>
-          <Pressable onPress={reportVideo} hitSlop={8} accessibilityLabel="Report video" style={styles.headerBtn}>
-            <Ionicons name="ellipsis-horizontal" size={20} color={colors.textMuted} />
-          </Pressable>
           <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close comments" style={styles.headerBtn}>
             <Ionicons name="close" size={22} color={colors.text} />
           </Pressable>

@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "react-native-vector-icons/Ionicons";
-import { useTheme } from "../../theme/ThemeProvider";
+import { useTheme, topInset } from "../../theme/ThemeProvider";
 import { KingsVideoPlayer } from "./KingsVideoPlayer";
 import { compactCount, ctaLabel } from "../../utils/kings";
 import type { KingsVideo } from "../../lib/types";
@@ -16,13 +17,17 @@ interface Props {
   showPlayer: boolean;
   /** Global pause: app backgrounded or screen unfocused. */
   paused: boolean;
+  /** 0 = muted, 1 = full volume (driven by the feed so it persists across reels). */
   volume: number;
+  /** Current mute state of the feed. */
+  muted: boolean;
+  /** Toggle mute/unmute (Instagram-style speaker button). */
+  onToggleMute: () => void;
   onLike: (v: KingsVideo) => void;
   onSave: (v: KingsVideo) => void;
   onFollow: (v: KingsVideo) => void;
   onComments: (v: KingsVideo) => void;
   onShare: (v: KingsVideo) => void;
-  onMore: (v: KingsVideo) => void;
   onCta: (v: KingsVideo, action: string) => void;
   onOpenCreator: (v: KingsVideo) => void;
   onHashtag: (tag: string) => void;
@@ -41,12 +46,13 @@ export function KingsFeedItem({
   showPlayer,
   paused,
   volume,
+  muted,
+  onToggleMute,
   onLike,
   onSave,
   onFollow,
   onComments,
   onShare,
-  onMore,
   onCta,
   onOpenCreator,
   onHashtag,
@@ -54,11 +60,34 @@ export function KingsFeedItem({
   onEnded,
 }: Props) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   // Per-video pause toggled by tapping the video surface (Insta/Reels style).
   const [userPaused, setUserPaused] = useState(false);
+  // Mute button flashes on every tap (and while paused), like Instagram.
+  const [showMute, setShowMute] = useState(false);
+  const muteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (!isActive) setUserPaused(false);
   }, [isActive]);
+
+  const flashMute = () => {
+    setShowMute(true);
+    if (muteTimerRef.current) clearTimeout(muteTimerRef.current);
+    muteTimerRef.current = setTimeout(() => setShowMute(false), 2600);
+  };
+
+  // Hide the hint when leaving the reel / unmounting.
+  useEffect(() => {
+    if (isActive) return;
+    setShowMute(false);
+    if (muteTimerRef.current) clearTimeout(muteTimerRef.current);
+  }, [isActive]);
+  useEffect(
+    () => () => {
+      if (muteTimerRef.current) clearTimeout(muteTimerRef.current);
+    },
+    []
+  );
 
   const liked = !!video.viewer?.liked;
   const saved = !!video.viewer?.saved;
@@ -121,7 +150,10 @@ export function KingsFeedItem({
       {/* Tap anywhere on the video to pause / resume */}
       {isActive ? (
         <Pressable
-          onPress={() => setUserPaused(p => !p)}
+          onPress={() => {
+            setUserPaused(p => !p);
+            flashMute();
+          }}
           style={styles.tapLayer}
           accessibilityRole="button"
           accessibilityLabel={userPaused ? "Play video" : "Pause video"}
@@ -133,6 +165,24 @@ export function KingsFeedItem({
           <View style={styles.pausedBadge}>
             <Ionicons name="play" size={42} color="#fff" />
           </View>
+        </View>
+      ) : null}
+
+      {/* Instagram-style mute/unmute — shows on tap (and while paused) */}
+      {isActive && (showMute || userPaused) ? (
+        <View style={[styles.muteWrap, { top: topInset(insets.top, 6) + 96 }]} pointerEvents="box-none">
+          <Pressable
+            onPress={() => {
+              onToggleMute();
+              flashMute();
+            }}
+            style={({ pressed }) => [styles.muteBtn, pressed && { opacity: 0.6 }]}
+            accessibilityRole="button"
+            accessibilityLabel={muted ? "Unmute video" : "Mute video"}
+            hitSlop={8}
+          >
+            <Ionicons name={muted ? "volume-mute" : "volume-high"} size={17} color="#fff" />
+          </Pressable>
         </View>
       ) : null}
 
@@ -267,8 +317,9 @@ export function KingsFeedItem({
           liked
         )}
         {actionBtn("chatbubble-ellipses-outline", compactCount(commentCount), () => onComments(video))}
+        {/* Instagram-style DM share (paper plane) — opens the share sheet */}
         {actionBtn(
-          shareCount > 0 ? "arrow-redo" : "arrow-redo-outline",
+          shareCount > 0 ? "paper-plane" : "paper-plane-outline",
           compactCount(shareCount),
           () => onShare(video)
         )}
@@ -279,7 +330,6 @@ export function KingsFeedItem({
           saved,
           "#F59E0B"
         )}
-        {actionBtn("ellipsis-vertical", undefined, () => onMore(video))}
       </View>
     </View>
   );
@@ -302,6 +352,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingLeft: 5,
+  },
+  muteWrap: { position: "absolute", right: 12 },
+  muteBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.25)",
   },
   info: {
     position: "absolute",

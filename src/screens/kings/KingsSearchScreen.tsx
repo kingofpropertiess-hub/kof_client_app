@@ -447,7 +447,8 @@ const styles = StyleSheet.create({
   suggestText: { fontSize: 13.5, fontWeight: "600" },
   hint: { fontSize: 13.5, lineHeight: 20 },
   cell: {
-    flex: 1 / 3,
+    flex: 1,
+    maxWidth: "33.33%",
     borderRadius: 12,
     overflow: "hidden",
     marginBottom: 10,

@@ -2,13 +2,14 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "react-native-vector-icons/Ionicons";
+import MaterialCommunityIcons from "react-native-vector-icons/MaterialCommunityIcons";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { fonts, useTheme } from "../theme/ThemeProvider";
 
 /**
  * Premium footer navigation dock:
- * Home · Search · KINGS · To-Let (raised primary FAB) · Style · Profile
- * Bookings & AI Assistant live inside the Profile tab.
+ * Home · Search · KINGS (center raised primary FAB) · Style · Profile
+ * To-Let lives on Home; Bookings & AI Assistant live inside the Profile tab.
  */
 
 type IconName = string;
@@ -23,7 +24,6 @@ interface Item {
 const ITEMS: Item[] = [
   { route: "Home", label: "Home", icon: "home-outline", activeIcon: "home" },
   { route: "Search", label: "Search", icon: "search-outline", activeIcon: "search" },
-  { route: "Kings", label: "KINGS", icon: "play-circle-outline", activeIcon: "play-circle" },
   { route: "Style", label: "Style", icon: "color-palette-outline", activeIcon: "color-palette" },
   { route: "Profile", label: "Profile", icon: "person-outline", activeIcon: "person" },
 ];
@@ -79,7 +79,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
     );
   };
 
-  const toLetActive = isActive("ToLet");
+  const kingsActive = isActive("Kings");
 
   return (
     <View
@@ -95,15 +95,14 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
       <View style={styles.row}>
         {renderItem(ITEMS[0])}
         {renderItem(ITEMS[1])}
-        {renderItem(ITEMS[2])}
 
-        {/* Center raised To-Let action */}
+        {/* Center raised KINGS action */}
         <Pressable
-          onPress={() => navigateTo("ToLet")}
+          onPress={() => navigateTo("Kings")}
           style={({ pressed }) => [styles.item, pressed && { opacity: 0.9 }]}
           accessibilityRole="tab"
-          accessibilityState={{ selected: toLetActive }}
-          accessibilityLabel="To-Let"
+          accessibilityState={{ selected: kingsActive }}
+          accessibilityLabel="KINGS"
           hitSlop={6}
         >
           <View
@@ -116,19 +115,19 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
               },
             ]}
           >
-            <Ionicons name={toLetActive ? "key" : "search"} size={21} color={colors.onPrimary} />
+            <MaterialCommunityIcons name="crown" size={22} color={colors.onPrimary} />
           </View>
           <Text
             style={[styles.label, styles.labelActive, { color: colors.primary }]}
             numberOfLines={1}
             allowFontScaling={false}
           >
-            To-Let
+            KINGS
           </Text>
         </Pressable>
 
+        {renderItem(ITEMS[2])}
         {renderItem(ITEMS[3])}
-        {renderItem(ITEMS[4])}
       </View>
     </View>
   );

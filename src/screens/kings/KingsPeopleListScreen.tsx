@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import Ionicons from "react-native-vector-icons/Ionicons";
 import { useTheme } from "../../theme/ThemeProvider";
+import { useAuth } from "../../auth/AuthProvider";
 import { useAuthGate } from "../../auth/useAuthGate";
 import { KingsApi } from "../../lib/api";
 import type { KingsPerson } from "../../lib/types";
@@ -23,6 +24,8 @@ export function KingsPeopleListScreen() {
   const userId: string = String(route.params?.userId || "");
   const mode: "followers" | "following" = route.params?.mode === "following" ? "following" : "followers";
   const title = mode === "followers" ? "Followers" : "Following";
+  const { user } = useAuth();
+  const myId = String(user?._id || user?.id || "");
 
   const [people, setPeople] = useState<KingsPerson[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -44,7 +47,12 @@ export function KingsPeopleListScreen() {
       const res = mode === "followers"
         ? await KingsApi.followers(userId, reset ? null : nextCursor)
         : await KingsApi.following(userId, reset ? null : nextCursor);
-      const page = Array.isArray(res?.people) ? res.people : [];
+      let page = Array.isArray(res?.people) ? res.people : [];
+      // Your own "Following" list is, by definition, everyone you already follow —
+      // keeps the button correct even if the API omits isFollowing.
+      if (mode === "following" && myId && userId === myId) {
+        page = page.map((p) => (p.isSelf ? p : { ...p, isFollowing: true }));
+      }
       setPeople((prev) => (reset ? page : [...prev, ...(page.filter((p) => !prev.some((x) => x.id === p.id)))]));
       setCursor(res?.nextCursor ?? null);
       setHasMore(Boolean(res?.hasMore));
@@ -56,7 +64,7 @@ export function KingsPeopleListScreen() {
       setLoadingMore(false);
       setRefreshing(false);
     }
-  }, [userId, mode, title]);
+  }, [userId, mode, title, myId]);
 
   useEffect(() => {
     void load(true);

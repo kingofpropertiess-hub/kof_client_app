@@ -60,7 +60,9 @@ export function KingsChatListScreen() {
     try {
       const res = await KingsApi.conversations(reset ? null : nextCursor);
       if (!mounted.current) return;
-      setItems((prev) => (reset ? res.conversations || [] : [...prev, ...(res.conversations || [])]));
+      // Customers never chat with partners — hide vendor threads from the inbox.
+      const page = (res.conversations || []).filter((c) => c.peer?.role !== "vendor");
+      setItems((prev) => (reset ? page : [...prev, ...page]));
       setCursor(res.nextCursor ?? null);
       setHasMore(Boolean(res.hasMore));
       setTotalUnread(res.totalUnread ?? 0);

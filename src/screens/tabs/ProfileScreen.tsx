@@ -571,7 +571,7 @@ const styles = StyleSheet.create({
   tabItem: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12 },
   tabLabel: { fontSize: 12.5, fontWeight: "800", letterSpacing: 0.6 },
   gridRow: { gap: 2 },
-  cell: { flex: 1, aspectRatio: 3 / 4, margin: 1, overflow: "hidden", backgroundColor: "#111" },
+  cell: { flex: 1, maxWidth: "33.33%", aspectRatio: 3 / 4, margin: 1, overflow: "hidden", backgroundColor: "#111" },
   cellImage: { width: "100%", height: "100%" },
   cellOverlay: {
     ...StyleSheet.absoluteFill,

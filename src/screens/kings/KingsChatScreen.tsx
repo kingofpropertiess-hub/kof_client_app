@@ -31,6 +31,8 @@ export function KingsChatScreen() {
     conversationId: string;
     peer: { id: string; name: string; avatar?: string | null; role?: string };
   };
+  /** Partners (vendors) are never chatted with from the customer app. */
+  const vendorPeer = peer?.role === "vendor";
 
   const [messages, setMessages] = useState<KingsMessage[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -100,6 +102,7 @@ export function KingsChatScreen() {
   }, [messages.length]);
 
   const send = async (override?: { messageType: "video"; sharedVideoId: string }) => {
+    if (vendorPeer) return;
     const body = override || { text: text.trim() };
     if (!override && !text.trim()) return;
     setSending(true);
@@ -289,28 +292,38 @@ export function KingsChatScreen() {
             }
           />
 
-          <View style={[styles.inputBar, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-            <TextInput
-              value={text}
-              onChangeText={(v) => {
-                setText(v);
-                notifyTyping(v);
-              }}
-              placeholder="Message…"
-              placeholderTextColor={colors.textMuted}
-              multiline
-              maxLength={4000}
-              style={[styles.input, { color: colors.text }]}
-            />
-            <Pressable
-              onPress={() => void send()}
-              disabled={sending || !text.trim()}
-              style={[styles.sendBtn, { backgroundColor: text.trim() ? colors.primary : colors.chipBg }]}
-              accessibilityLabel="Send message"
-            >
-              <Ionicons name="send" size={18} color={text.trim() ? "#fff" : colors.textMuted} />
-            </Pressable>
-          </View>
+          {vendorPeer ? (
+            // Old / deep-linked partner thread — read-only, no composer.
+            <View style={[styles.inputBar, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+              <Ionicons name="lock-closed-outline" size={16} color={colors.textMuted} />
+              <Text style={[styles.blockedText, { color: colors.textMuted }]} allowFontScaling={false}>
+                Chatting with business accounts isn’t available.
+              </Text>
+            </View>
+          ) : (
+            <View style={[styles.inputBar, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+              <TextInput
+                value={text}
+                onChangeText={(v) => {
+                  setText(v);
+                  notifyTyping(v);
+                }}
+                placeholder="Message…"
+                placeholderTextColor={colors.textMuted}
+                multiline
+                maxLength={4000}
+                style={[styles.input, { color: colors.text }]}
+              />
+              <Pressable
+                onPress={() => void send()}
+                disabled={sending || !text.trim()}
+                style={[styles.sendBtn, { backgroundColor: text.trim() ? colors.primary : colors.chipBg }]}
+                accessibilityLabel="Send message"
+              >
+                <Ionicons name="send" size={18} color={text.trim() ? "#fff" : colors.textMuted} />
+              </Pressable>
+            </View>
+          )}
         </KeyboardAvoidingView>
       )}
     </SafeAreaView>
@@ -340,5 +353,6 @@ const styles = StyleSheet.create({
   listingText: { flex: 1, fontSize: 13, fontWeight: "700" },
   inputBar: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: 1 },
   input: { flex: 1, fontSize: 14.5, maxHeight: 100, paddingVertical: 6 },
+  blockedText: { flex: 1, fontSize: 13, fontWeight: "600" },
   sendBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
 });
